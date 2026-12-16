@@ -81,7 +81,16 @@ function RegisterPage() {
     } else {
       toast.success('Account created', 'You can now sign in to your workspace.');
     }
-    navigate('/login', { replace: true, state: { email: form.email.trim(), registered: true } });
+    navigate('/login', {
+      replace: true,
+      state: {
+        email: form.email.trim(),
+        accountMessage:
+          form.role === 'VOLUNTEER'
+            ? 'Registration submitted. An administrator must approve your account before you can sign in.'
+            : 'Account created. Sign in with your new credentials.',
+      },
+    });
   };
 
   return (

@@ -25,7 +25,7 @@ function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const shakeControls = useAnimationControls();
   const shake = () => shakeControls.start({ x: [0, -8, 8, -5, 5, 0], transition: { duration: 0.4 } });
-  const registered = location.state?.registered;
+  const accountMessage = location.state?.accountMessage;
 
   const validate = () => {
     const next = {};
@@ -64,7 +64,7 @@ function LoginPage() {
       title="Welcome back"
       subtitle="Sign in to your relief coordination workspace."
       asideTitle="One command center for every responder."
-      asideText="Shelters, families, supplies and people — synchronised in real time across your whole operation."
+      asideText="Shelters, families, supplies and people in one place, for every team in the response."
       footer={
         <>
           New to ReliefSync?{' '}
@@ -75,10 +75,10 @@ function LoginPage() {
       }
     >
       <AnimatePresence>
-        {registered && !formError && (
+        {accountMessage && !formError && (
           <motion.div className="inline-alert" style={{ marginBottom: 20, background: 'var(--success-soft)', borderColor: 'rgba(52,211,153,0.25)' }} initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}>
             <CircleCheck style={{ color: 'var(--success)' }} aria-hidden="true" />
-            <span>Account created. Sign in with your new credentials.</span>
+            <span>{accountMessage}</span>
           </motion.div>
         )}
       </AnimatePresence>
