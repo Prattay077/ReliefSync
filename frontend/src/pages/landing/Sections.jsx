@@ -44,9 +44,9 @@ export function SectionHeading({ eyebrow, title, description, align = 'center' }
 /* ---------------- Metrics strip ---------------- */
 const METRICS = [
   { value: 5, label: 'Role-based workspaces', sub: 'Admin → Donor' },
-  { value: 17, label: 'REST API modules', sub: 'Express · JWT · RBAC' },
-  { value: 34, label: 'Relational tables', sub: 'Normalised MySQL schema' },
-  { value: 23, label: 'SQL migrations', sub: 'Triggers · procedures · views' },
+  { value: 18, label: 'API route modules', sub: 'Express · JWT · role checks' },
+  { value: 36, label: 'Relational tables', sub: 'MySQL / MariaDB schema' },
+  { value: 53, label: 'Foreign keys', sub: '2 views · 1 audit trigger' },
 ];
 
 export function MetricsStrip() {
@@ -80,11 +80,14 @@ function Metric({ value, label, sub }) {
 }
 
 /* ---------------- Feature bento ---------------- */
-function BentoCard({ className = '', icon: Icon, title, text, children }) {
+function BentoCard({ className = '', icon: Icon, title, text, sample = false, children }) {
   const onMove = useSpotlight();
   return (
     <motion.article className={`bento-card spotlight ${className}`} variants={reveal} onMouseMove={onMove}>
-      <div className="bento-card__visual">{children}</div>
+      <div className="bento-card__visual">
+        {sample && <span className="bento-card__sample">Sample data</span>}
+        {children}
+      </div>
       <div className="bento-card__text">
         <span className="bento-card__icon" aria-hidden="true">
           <Icon />
@@ -108,7 +111,7 @@ export function FeatureBento() {
             <span className="text-gradient">runs on, in one place.</span>
           </>
         }
-        description="From the first family registration to the last bag of rice delivered — every module shares one transactional source of truth."
+        description="From registering a family to delivering a bag of rice, every module works on the same database."
       />
 
       <motion.div
@@ -121,8 +124,9 @@ export function FeatureBento() {
         <BentoCard
           className="bento-card--wide"
           icon={House}
-          title="Shelter capacity, live"
-          text="Occupancy updates the moment a family is admitted — a database trigger keeps every count honest."
+          title="Shelter capacity"
+          text="Occupancy is updated in the same transaction as the admission, so the count and the record change together."
+          sample
         >
           <div className="vis-capacity">
             {[
@@ -149,7 +153,7 @@ export function FeatureBento() {
           </div>
         </BentoCard>
 
-        <BentoCard icon={ClipboardList} title="Request pipeline" text="Shelters raise needs, relief managers approve, distributions close the loop.">
+        <BentoCard icon={ClipboardList} title="Request pipeline" text="Shelters raise needs, relief managers approve, and distributions deliver the items.">
           <div className="vis-pipeline">
             {[
               { label: 'Requested', tone: 'warning' },
@@ -171,7 +175,7 @@ export function FeatureBento() {
           </div>
         </BentoCard>
 
-        <BentoCard icon={PackageCheck} title="Inventory ledger" text="Every stock movement writes an IN/OUT transaction with the balance after — auditable to the unit.">
+        <BentoCard icon={PackageCheck} title="Inventory ledger" text="Every stock movement is written as an IN or OUT entry, with the balance it left behind." sample>
           <ul className="vis-ledger">
             {[
               { dir: 'in', item: 'Drinking Water', qty: '+200' },
@@ -187,7 +191,7 @@ export function FeatureBento() {
           </ul>
         </BentoCard>
 
-        <BentoCard icon={Users} title="Family registry" text="Priority-ranked households, from needs-shelter to sheltered, searchable in milliseconds.">
+        <BentoCard icon={Users} title="Family registry" text="Households sorted by priority and searchable by code, phone or district." sample>
           <div className="vis-families">
             {['FAM-001', 'FAM-002', 'FAM-003'].map((code, i) => (
               <div key={code} className="vis-families__row">
@@ -201,7 +205,7 @@ export function FeatureBento() {
           </div>
         </BentoCard>
 
-        <BentoCard icon={HandHeart} title="Donations that land" text="Pledges become stock the moment they're received — straight into the right shelter's inventory.">
+        <BentoCard icon={HandHeart} title="Donations into stock" text="When a pledge is received, its items are added to that shelter's inventory.">
           <div className="vis-donation">
             <span className="vis-donation__node">Donor</span>
             <span className="vis-donation__line">
@@ -214,15 +218,15 @@ export function FeatureBento() {
           </div>
         </BentoCard>
 
-        <BentoCard className="bento-card--wide" icon={ScrollText} title="Audit everything" text="Who did what, to which record, and when — an immutable trail for accountability and review.">
+        <BentoCard className="bento-card--wide" icon={ScrollText} title="Audit log" text="Who changed what, and when, for key actions such as admissions, new shelters and account changes." sample>
           <div className="vis-audit mono">
-            <div><span className="c-dim">09:41:07</span> <span className="c-cyan">INSERT</span> relief_requests <span className="c-dim">#2041 by relief@</span></div>
-            <div><span className="c-dim">09:41:52</span> <span className="c-green">UPDATE</span> relief_requests.status <span className="c-dim">→ APPROVED</span></div>
-            <div><span className="c-dim">09:43:18</span> <span className="c-violet">INSERT</span> distribution_items <span className="c-dim">qty 50</span></div>
+            <div><span className="c-dim">09:41:07</span> <span className="c-cyan">INSERT</span> SHELTER_ADMISSION <span className="c-dim">#118</span></div>
+            <div><span className="c-dim">09:41:52</span> <span className="c-green">UPDATE</span> USER <span className="c-dim">#12 set to ACTIVE</span></div>
+            <div><span className="c-dim">09:43:18</span> <span className="c-violet">INSERT</span> SHELTER <span className="c-dim">SH-005 created</span></div>
           </div>
         </BentoCard>
 
-        <BentoCard icon={Command} title="Built for speed" text="Keyboard-first: press Ctrl K anywhere to jump to any module or action.">
+        <BentoCard icon={Command} title="Quick navigation" text="Once signed in, press Ctrl K to jump to a page or start an action.">
           <div className="vis-kbd">
             <kbd className="kbd kbd--lg">Ctrl</kbd>
             <span>+</span>
@@ -236,11 +240,11 @@ export function FeatureBento() {
 
 /* ---------------- Workflow ---------------- */
 const STEPS = [
-  { icon: UserPlus, title: 'Register', text: 'Families & shelters enter the system with priority and location.', api: 'POST /api/families' },
+  { icon: UserPlus, title: 'Register', text: 'Families are registered with a priority, phone and location.', api: 'POST /api/families' },
   { icon: ClipboardList, title: 'Request', text: 'Shelter managers raise itemised relief requests.', api: 'POST /api/requests' },
-  { icon: ClipboardCheck, title: 'Approve', text: 'Relief managers review, approve or cancel in one click.', api: 'PUT /api/requests/status' },
-  { icon: Truck, title: 'Distribute', text: 'Stock leaves inventory inside a single ACID transaction.', api: 'POST /api/distribution-items' },
-  { icon: ScrollText, title: 'Audit', text: 'Every action is logged for review and accountability.', api: 'GET /api/audit-logs' },
+  { icon: ClipboardCheck, title: 'Approve', text: 'Relief managers approve or cancel each request.', api: 'PUT /api/requests/status' },
+  { icon: Truck, title: 'Distribute', text: 'Stock leaves inventory inside a single database transaction.', api: 'POST /api/distributions' },
+  { icon: ScrollText, title: 'Audit', text: 'Key actions are written to the audit log for admins to review.', api: 'GET /api/audit-logs' },
 ];
 
 export function WorkflowSection() {
@@ -255,12 +259,12 @@ export function WorkflowSection() {
         eyebrow="Workflow"
         title={
           <>
-            From distress call to delivery —
+            From registration to delivery,
             <br />
-            <span className="text-gradient">five steps, zero spreadsheets.</span>
+            <span className="text-gradient">one step at a time.</span>
           </>
         }
-        description="Each step is a real API call guarded by JWT and role checks. Nothing moves without a record."
+        description="Each step is an API call that checks the user's token and role. Every stock movement is written to the inventory ledger."
       />
 
       <div className="workflow">
@@ -297,19 +301,19 @@ const LAYERS = [
     icon: MonitorSmartphone,
     name: 'Client',
     tech: ['React 19', 'Vite', 'Framer Motion', 'Axios'],
-    text: 'Role-aware SPA with protected routes and optimistic, animated UI.',
+    text: 'Role-aware single-page app with protected routes.',
   },
   {
     icon: Server,
     name: 'API',
     tech: ['Node.js', 'Express 5', 'JWT', 'bcrypt'],
-    text: 'REST endpoints behind verifyToken + checkRole middleware.',
+    text: 'Protected endpoints run verifyToken and checkRole before the controller.',
   },
   {
     icon: Database,
     name: 'Data',
-    tech: ['MySQL / MariaDB', 'Triggers', 'Procedures', 'Views'],
-    text: 'Normalised schema with transactions for every stock movement.',
+    tech: ['MySQL / MariaDB', 'Transactions', 'Trigger', 'Views'],
+    text: 'Relational schema, with a transaction around every stock movement.',
   },
 ];
 
@@ -320,12 +324,12 @@ export function ArchitectureSection() {
         eyebrow="Under the hood"
         title={
           <>
-            Engineered like infrastructure,
+            Three layers,
             <br />
-            <span className="text-gradient">because it is.</span>
+            <span className="text-gradient">one database.</span>
           </>
         }
-        description="A clean three-tier architecture: stateless API, token-based auth, and a relational core that enforces the rules."
+        description="A React client, a stateless Express API with token sign-in, and a MySQL database whose foreign keys keep records linked."
       />
 
       <div className="arch">
@@ -390,9 +394,11 @@ export function ArchitectureSection() {
               <span className="c-cyan">"status"</span>: <span className="c-green">"APPROVED"</span>
               {'\n}'}
               {'\n\n'}
-              <span className="c-dim">{'// → verifyToken ✓  checkRole(ADMIN, RELIEF_MANAGER) ✓'}</span>
+              <span className="c-dim">{'// → verifyToken ✓  checkRole(1, 3) ✓'}</span>
               {'\n'}
-              <span className="c-dim">{'// → UPDATE relief_requests SET status, approved_by, approved_at'}</span>
+              <span className="c-dim">{'// → UPDATE relief_requests'}</span>
+              {'\n'}
+              <span className="c-dim">{'//   status, approved_by, approved_at'}</span>
             </code>
           </pre>
           <div className="arch__code-foot">
@@ -403,7 +409,7 @@ export function ArchitectureSection() {
               <ShieldCheck aria-hidden="true" /> Role-checked
             </span>
             <span>
-              <Layers aria-hidden="true" /> Transactional
+              <Layers aria-hidden="true" /> Parameterised SQL
             </span>
           </div>
         </motion.div>
@@ -414,24 +420,24 @@ export function ArchitectureSection() {
 
 /* ---------------- Roles ---------------- */
 const ROLE_CARDS = [
-  { name: 'Admin', color: 'var(--role-admin)', icon: ShieldCheck, items: ['Full command center', 'Audit trail & oversight', 'Every module, every action'] },
+  { name: 'Admin', color: 'var(--role-admin)', icon: ShieldCheck, items: ['System-wide dashboard', 'User accounts & audit log', 'All management modules'] },
   { name: 'Shelter Manager', color: 'var(--role-shelter)', icon: House, items: ['Register & admit families', 'Raise relief requests', 'Track shelter stock'] },
   { name: 'Relief Manager', color: 'var(--role-relief)', icon: ClipboardCheck, items: ['Approve request queue', 'Dispatch distributions', 'Receive donations'] },
   { name: 'Volunteer', color: 'var(--role-volunteer)', icon: Users, items: ['See assigned shelters', 'View on-site inventory', 'Track your tasks'] },
-  { name: 'Donor', color: 'var(--role-donor)', icon: HandHeart, items: ['Pledge supplies', 'Follow donation status', 'See your impact'] },
+  { name: 'Donor', color: 'var(--role-donor)', icon: HandHeart, items: ['Pledge supplies', 'Follow donation status', 'See totals by shelter'] },
 ];
 
 export function RolesSection() {
   return (
     <section className="landing-section" id="roles">
       <SectionHeading
-        eyebrow="Built for every responder"
+        eyebrow="Role-based access"
         title={
           <>
-            Five roles. <span className="text-gradient">One shared picture.</span>
+            Five roles. <span className="text-gradient">One workspace each.</span>
           </>
         }
-        description="Each person lands in a workspace designed for their job — and only sees what they're permitted to."
+        description="Each person lands on a dashboard for their job, and the API checks their role on every protected request."
       />
       <motion.div
         className="roles"

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, useScroll, useTransform } from 'framer-motion';
-import { ArrowRight, Database, KeyRound, LogIn, ScrollText, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowRight, Database, GraduationCap, KeyRound, LogIn, ScrollText, ShieldCheck } from 'lucide-react';
 import { Logo } from '../components/brand/Logo';
 import { Button } from '../components/ui/Button';
 import { ParticleField } from './landing/ParticleField';
@@ -11,8 +11,8 @@ import { EASE } from '../utils/motion';
 import { cx } from '../utils/helpers';
 import './landing/welcome.css';
 
-const HEADLINE = ['Coordinate', 'relief', 'at', 'the'];
-const HEADLINE_ACCENT = ['speed', 'of', 'crisis.'];
+const HEADLINE = ['The', 'right', 'help', 'to', 'the', 'right', 'shelter,'];
+const HEADLINE_ACCENT = ['in', 'sync.'];
 
 const NAV_LINKS = [
   { href: '#platform', label: 'Platform' },
@@ -79,13 +79,13 @@ export function WelcomePage() {
               transition={{ duration: 0.6, ease: EASE }}
             >
               <span className="hero__pill-tag">
-                <Sparkles aria-hidden="true" /> v2.0
+                <GraduationCap aria-hidden="true" /> Course project
               </span>
-              <span>The operating system for disaster relief</span>
+              <span>Disaster relief management system</span>
               <ArrowRight className="hero__pill-arrow" aria-hidden="true" />
             </motion.a>
 
-            <h1 className="hero__title" aria-label="Coordinate relief at the speed of crisis.">
+            <h1 className="hero__title" aria-label="The right help to the right shelter, in sync.">
               {HEADLINE.map((w, i) => (
                 <Word key={w + i} delay={0.15 + i * 0.07}>
                   {w}
@@ -105,8 +105,8 @@ export function WelcomePage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.7, ease: EASE, delay: 0.75 }}
             >
-              ReliefSync unifies shelters, families, inventory, requests, donations and distributions into one real-time
-              command layer — built on a transactional database core with role-based access for every responder.
+              ReliefSync brings shelters, families, inventory, requests, donations and distributions into one system, with
+              a MySQL database and role-based access.
             </motion.p>
 
             <motion.div
@@ -119,7 +119,7 @@ export function WelcomePage() {
                 Launch console
               </Button>
               <Button variant="secondary" size="lg" to="/register">
-                Create free account
+                Create an account
               </Button>
             </motion.div>
 
@@ -133,7 +133,7 @@ export function WelcomePage() {
                 { icon: KeyRound, label: 'JWT authentication' },
                 { icon: ShieldCheck, label: 'Role-based access' },
                 { icon: Database, label: 'ACID transactions' },
-                { icon: ScrollText, label: 'Full audit trail' },
+                { icon: ScrollText, label: 'Audit log' },
               ].map((t) => (
                 <motion.li
                   key={t.label}
@@ -169,13 +169,15 @@ export function WelcomePage() {
               <span />
               <span />
             </div>
-            <span className="section-eyebrow">Ready when it matters</span>
+            <span className="section-eyebrow">Get started</span>
             <h2 className="cta__title">
-              The next storm won't wait.
+              One sign-in.
               <br />
-              <span className="text-gradient">Your response doesn't have to.</span>
+              <span className="text-gradient">Your own workspace.</span>
             </h2>
-            <p className="cta__text">Sign in to your workspace, or join as a volunteer or donor in under a minute.</p>
+            <p className="cta__text">
+              Sign in to your workspace, or register as a volunteer or donor. Volunteer accounts need admin approval.
+            </p>
             <div className="hero__ctas" style={{ justifyContent: 'center' }}>
               <Button variant="primary" size="lg" to="/login" rightIcon={<ArrowRight />}>
                 Launch console
@@ -192,7 +194,7 @@ export function WelcomePage() {
         <div className="landing-footer__inner">
           <div>
             <Logo size={26} />
-            <p>Smart disaster relief coordination — shelters, supplies and people, in sync.</p>
+            <p>Disaster relief coordination for shelters, supplies and people.</p>
           </div>
           <nav aria-label="Footer">
             {NAV_LINKS.map((l) => (

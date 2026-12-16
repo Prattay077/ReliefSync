@@ -68,7 +68,6 @@ export function AuthLayout({ title, subtitle, children, footer, asideTitle, asid
                 <s.icon />
                 <span className="auth__service-name">{s.name}</span>
                 <span className="auth__service-detail mono">{s.detail}</span>
-                <span className="status-dot" />
               </motion.li>
             ))}
           </motion.ul>
@@ -81,7 +80,7 @@ export function AuthLayout({ title, subtitle, children, footer, asideTitle, asid
             <ArrowLeft aria-hidden="true" /> Back to home
           </Link>
           <span className="auth__secure">
-            <ShieldCheck aria-hidden="true" /> Encrypted session
+            <ShieldCheck aria-hidden="true" /> JWT sign-in
           </span>
         </div>
 

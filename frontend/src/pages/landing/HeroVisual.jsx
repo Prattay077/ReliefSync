@@ -2,28 +2,29 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring, useTransform } from 'framer-motion';
 import { Activity, CircleCheck, Home, PackageCheck, Radio, ShieldCheck, Truck, Users } from 'lucide-react';
 import { Ring } from '../../components/charts/Charts';
+import { useCountUp } from '../../hooks/useUi';
 import { EASE } from '../../utils/motion';
 
-// Real endpoints / database objects from the ReliefSync backend
+// The endpoints, status codes and trigger are real; record codes and quantities are sample data
 const EVENTS = [
-  { m: 'POST', p: '/api/requests', s: 201, ms: 38, msg: 'Relief request REQ-2041 created' },
-  { m: 'PUT', p: '/api/requests/status', s: 200, ms: 22, msg: 'REQ-2041 → APPROVED' },
-  { m: 'POST', p: '/api/distributions', s: 201, ms: 41, msg: 'DIST-7718 dispatched to SH-03' },
-  { m: 'POST', p: '/api/distribution-items', s: 201, ms: 57, msg: 'Rice −50 KG · ledger OUT · COMMIT' },
-  { m: 'TRG', p: 'trg_admission_after_insert', s: 'OK', ms: 3, msg: 'Shelter occupancy +4' },
-  { m: 'PUT', p: '/api/donations/:id/receive', s: 200, ms: 49, msg: 'Water +200 bottles · ledger IN' },
-  { m: 'GET', p: '/api/inventory/low-stock', s: 200, ms: 12, msg: '2 items at reorder level' },
-  { m: 'JWT', p: 'verifyToken → checkRole(1,3)', s: 'OK', ms: 1, msg: 'role = RELIEF_MANAGER' },
-  { m: 'POST', p: '/api/admissions', s: 200, ms: 33, msg: 'FAM-118 admitted · 5 members' },
+  { m: 'POST', p: '/api/requests', s: 201, msg: 'Request REQ-2041 created' },
+  { m: 'PUT', p: '/api/requests/status', s: 200, msg: 'REQ-2041 → APPROVED' },
+  { m: 'POST', p: '/api/distributions', s: 201, msg: 'DIST-7718 for REQ-2041' },
+  { m: 'POST', p: '/api/distribution-items', s: 201, msg: 'Rice −50 KG · ledger OUT' },
+  { m: 'TRG', p: 'trg_admission_after_insert', s: 'OK', msg: 'Audit log row written' },
+  { m: 'PUT', p: '/api/donations/:id/receive', s: 200, msg: 'Water +200 · ledger IN' },
+  { m: 'GET', p: '/api/inventory/low-stock', s: 200, msg: '2 items at reorder level' },
+  { m: 'JWT', p: 'verifyToken → checkRole(1,3)', s: 'OK', msg: 'role = RELIEF_MANAGER' },
+  { m: 'POST', p: '/api/admissions', s: 200, msg: 'FAM-118 admitted · 5 members' },
 ];
 
 const NODES = [
-  { id: 'hub', x: 180, y: 116, label: 'DEPOT', tone: 'hub' },
-  { id: 'n1', x: 62, y: 54, label: 'SH-01', tone: 'ok' },
-  { id: 'n2', x: 300, y: 50, label: 'SH-02', tone: 'warn' },
-  { id: 'n3', x: 50, y: 172, label: 'SH-03', tone: 'ok' },
-  { id: 'n4', x: 316, y: 176, label: 'SH-04', tone: 'full' },
-  { id: 'n5', x: 186, y: 204, label: 'SH-05', tone: 'ok' },
+  { id: 'hub', x: 180, y: 116, label: 'RELIEFSYNC', tone: 'hub' },
+  { id: 'n1', x: 62, y: 54, label: 'SH-001', tone: 'ok' },
+  { id: 'n2', x: 300, y: 50, label: 'SH-002', tone: 'warn' },
+  { id: 'n3', x: 50, y: 172, label: 'SH-003', tone: 'ok' },
+  { id: 'n4', x: 316, y: 176, label: 'SH-004', tone: 'full' },
+  { id: 'n5', x: 186, y: 204, label: 'SH-005', tone: 'ok' },
   { id: 'don', x: 182, y: 26, label: 'DONORS', tone: 'donor' },
 ];
 
@@ -45,9 +46,8 @@ export function HeroVisual() {
   const [feed, setFeed] = useState(() =>
     EVENTS.slice(0, 4).map((e, i) => ({ ...e, key: i, at: nowStamp((4 - i) * 3) }))
   );
-  const [kpis, setKpis] = useState({ families: 1284, shelters: 42, inflight: 18 });
 
-  // Stream a new event every ~1.9s and nudge the live counters
+  // Show the next sample event every ~1.9s
   useEffect(() => {
     if (reduce) return undefined;
     let n = 4;
@@ -55,11 +55,6 @@ export function HeroVisual() {
       const e = EVENTS[n % EVENTS.length];
       n += 1;
       setFeed((prev) => [...prev.slice(-4), { ...e, key: n, at: nowStamp() }]);
-      setKpis((k) => ({
-        families: k.families + (e.p.includes('admissions') ? 5 : Math.random() < 0.4 ? 1 : 0),
-        shelters: k.shelters,
-        inflight: Math.max(9, k.inflight + (e.p === '/api/requests' ? 1 : e.p.includes('distribution-items') ? -1 : 0)),
-      }));
     }, 1900);
     return () => clearInterval(t);
   }, [reduce]);
@@ -99,7 +94,7 @@ export function HeroVisual() {
         initial={{ opacity: 0, y: 40, scale: 0.96 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 1, ease: EASE, delay: 0.35 }}
-        aria-label="Illustration of the ReliefSync command center"
+        aria-label="Illustration of the ReliefSync admin dashboard, filled with sample data"
         role="img"
       >
         <div className="console__chrome">
@@ -110,17 +105,15 @@ export function HeroVisual() {
           </span>
           <span className="console__url">
             <ShieldCheck aria-hidden="true" />
-            reliefsync.app/command-center
+            localhost:3000/admin
           </span>
-          <span className="console__live">
-            <span className="status-dot" aria-hidden="true" /> LIVE
-          </span>
+          <span className="console__sample">Sample data</span>
         </div>
 
         <div className="console__kpis">
-          <Kpi icon={Users} label="Families sheltered" value={kpis.families} />
-          <Kpi icon={Home} label="Open shelters" value={kpis.shelters} />
-          <Kpi icon={Truck} label="Requests in flight" value={kpis.inflight} />
+          <Kpi icon={Users} label="Families sheltered" value={248} />
+          <Kpi icon={Home} label="Shelters" value={5} />
+          <Kpi icon={Truck} label="Open requests" value={7} />
         </div>
 
         <div className="console__body">
@@ -179,7 +172,7 @@ export function HeroVisual() {
 
           <div className="console__stream">
             <div className="console__panel-title">
-              <Activity aria-hidden="true" /> Event stream
+              <Activity aria-hidden="true" /> API activity
             </div>
             <ul className="stream">
               <AnimatePresence initial={false}>
@@ -199,15 +192,13 @@ export function HeroVisual() {
                       <span className="stream__status">{e.s}</span>
                     </div>
                     <div className="stream__path">{e.p}</div>
-                    <div className="stream__msg">
-                      ↳ {e.msg} <span className="stream__ms">{e.ms}ms</span>
-                    </div>
+                    <div className="stream__msg">↳ {e.msg}</div>
                   </motion.li>
                 ))}
               </AnimatePresence>
             </ul>
             <div className="stream__cursor" aria-hidden="true">
-              <span>$</span> tail -f audit_logs<span className="caret" />
+              <span>$</span> node server.js<span className="caret" />
             </div>
           </div>
         </div>
@@ -241,10 +232,10 @@ export function HeroVisual() {
         aria-hidden="true"
       >
         <div className="float-card__bob float-card__bob--slow">
-          <Ring value={82} size={58} stroke={6} />
+          <Ring value={74} size={58} stroke={6} />
           <div>
             <div className="float-card__title">Shelter capacity</div>
-            <div className="float-card__sub">Riverside Camp · 410/500</div>
+            <div className="float-card__sub">School Shelter · 296/400</div>
           </div>
         </div>
       </motion.div>
@@ -262,8 +253,8 @@ export function HeroVisual() {
             <PackageCheck />
           </span>
           <div>
-            <div className="float-card__title">Ledger balanced</div>
-            <div className="float-card__sub mono">COMMIT · 4 rows</div>
+            <div className="float-card__title">Stock issued</div>
+            <div className="float-card__sub mono">Rice −50 KG</div>
           </div>
         </div>
       </motion.div>
@@ -272,6 +263,7 @@ export function HeroVisual() {
 }
 
 function Kpi({ icon: Icon, label, value }) {
+  const [ref, display] = useCountUp(value, { duration: 1.4 });
   return (
     <div className="kpi">
       <span className="kpi__icon" aria-hidden="true">
@@ -279,9 +271,9 @@ function Kpi({ icon: Icon, label, value }) {
       </span>
       <div>
         <div className="kpi__label">{label}</div>
-        <motion.div key={value} className="kpi__value" initial={{ opacity: 0.4, y: 4 }} animate={{ opacity: 1, y: 0 }}>
-          {value.toLocaleString()}
-        </motion.div>
+        <div className="kpi__value" ref={ref}>
+          {display}
+        </div>
       </div>
     </div>
   );

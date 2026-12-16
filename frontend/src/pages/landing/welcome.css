@@ -196,6 +196,8 @@
 }
 
 .hero__pill-tag {
+  flex-shrink: 0;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -377,20 +379,14 @@
   color: var(--success);
 }
 
-.console__live {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
+.console__sample,
+.bento-card__sample {
   font-family: var(--font-mono);
-  font-size: 0.66rem;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  color: var(--success);
-}
-
-.console__live .status-dot {
-  width: 6px;
-  height: 6px;
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--text-3);
 }
 
 .console__kpis {
@@ -606,7 +602,7 @@
 }
 
 .stream__time {
-  color: var(--text-4);
+  color: var(--text-3);
 }
 
 .stream__method {
@@ -640,10 +636,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.stream__ms {
-  color: var(--text-4);
 }
 
 .stream__cursor {
@@ -711,7 +703,7 @@
 }
 
 .float-card--approve {
-  top: -6px;
+  top: -46px;
   right: -18px;
 }
 
@@ -721,7 +713,7 @@
 }
 
 .float-card--ledger {
-  bottom: 70px;
+  bottom: -46px;
   right: -30px;
 }
 
@@ -901,6 +893,16 @@
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.bento-card__sample {
+  position: absolute;
+  top: 12px;
+  right: 26px;
+}
+
+.bento-card__visual:has(.bento-card__sample) {
+  padding-top: 38px;
 }
 
 .bento-card__text {
@@ -1122,7 +1124,7 @@
   white-space: nowrap;
 }
 
-.c-dim { color: var(--text-4); }
+.c-dim { color: var(--text-3); }
 .c-cyan { color: #67e8f9; }
 .c-green { color: #6ee7b7; }
 .c-violet { color: #c4b5fd; }
@@ -1622,7 +1624,7 @@
 /* ---------- Responsive ---------- */
 @media (max-width: 1120px) {
   .hero {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     padding-top: 130px;
     gap: 70px;
     min-height: 0;
@@ -1705,10 +1707,15 @@
   }
 
   .hero {
-    padding: 110px 16px 40px;
+    padding: 110px 16px 92px;
   }
 
-  .hero__br {
+  .hero__pill,
+  .hero__pill-tag {
+    font-size: var(--text-xs);
+  }
+
+  .hero__pill-arrow {
     display: none;
   }
 
@@ -1747,6 +1754,7 @@
   }
 
   .float-card--capacity {
+    bottom: -66px;
     left: -4px;
   }
 
@@ -1764,6 +1772,10 @@
 
   .bento-card--wide {
     grid-column: auto;
+  }
+
+  .vis-audit {
+    white-space: normal;
   }
 
   .workflow__steps {
