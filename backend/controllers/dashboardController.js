@@ -2,6 +2,13 @@ const db = require("../config/db");
 
 const getDashboardSummary = async (req, res) => {
     try {
+        // Shelter managers see work for their own shelters only, matching the pages these counts link to.
+        const isShelterManager = Number(req.user.role_id) === 2;
+        const scope = isShelterManager
+            ? " AND shelter_id IN (SELECT shelter_id FROM shelter_managers WHERE user_id = ?)"
+            : "";
+        const scopeArgs = isShelterManager ? [req.user.user_id] : [];
+
         const [
             [families],
             [shelters],
@@ -21,16 +28,26 @@ const getDashboardSummary = async (req, res) => {
             db.query(
                 `SELECT COUNT(*) AS available_shelters FROM vw_shelter_capacity WHERE capacity_status COLLATE utf8mb4_general_ci = 'AVAILABLE'`
             ),
-            db.query(`SELECT COUNT(*) AS pending_requests FROM relief_requests WHERE status = 'REQUESTED'`),
             db.query(
-                `SELECT COUNT(*) AS critical_requests FROM relief_requests WHERE priority = 'CRITICAL' AND status IN ('REQUESTED','APPROVED','PARTIALLY_DELIVERED')`
+                `SELECT COUNT(*) AS pending_requests FROM relief_requests WHERE status = 'REQUESTED'${scope}`,
+                scopeArgs
             ),
             db.query(
-                `SELECT COUNT(*) AS low_stock_items FROM shelter_inventory WHERE quantity <= reorder_level`
+                `SELECT COUNT(*) AS critical_requests FROM relief_requests WHERE priority = 'CRITICAL' AND status IN ('REQUESTED','APPROVED','PARTIALLY_DELIVERED')${scope}`,
+                scopeArgs
             ),
-            db.query(`SELECT COUNT(*) AS pending_donations FROM donations WHERE status = 'PENDING'`),
+            db.query(
+                `SELECT COUNT(*) AS low_stock_items FROM shelter_inventory WHERE quantity <= reorder_level${scope}`,
+                scopeArgs
+            ),
+            db.query(
+                `SELECT COUNT(*) AS pending_donations FROM donations WHERE status = 'PENDING'${scope}`,
+                scopeArgs
+            ),
             db.query(`SELECT COUNT(*) AS active_volunteers FROM volunteers WHERE availability = 'AVAILABLE'`),
-            db.query(`SELECT COUNT(*) AS total_users FROM users WHERE status = 'ACTIVE'`),
+            db.query(
+                `SELECT COUNT(*) AS total_users FROM users WHERE status = 'ACTIVE' AND deleted_at IS NULL`
+            ),
             db.query(`SELECT COUNT(*) AS total_inventory_items FROM shelter_inventory`),
             db.query(`SELECT COUNT(*) AS total_donations FROM donations`),
             db.query(`SELECT COUNT(*) AS total_distributions FROM distributions`)
@@ -45,7 +62,7 @@ const getDashboardSummary = async (req, res) => {
             low_stock_items: lowStock[0].low_stock_items,
             pending_donations: pendingDonations[0].pending_donations,
             active_volunteers: activeVolunteers[0].active_volunteers,
-            total_users: totalUsers[0].total_users,
+            total_users: isShelterManager ? undefined : totalUsers[0].total_users,
             total_inventory_items: totalInventory[0].total_inventory_items,
             total_donations: totalDonations[0].total_donations,
             total_distributions: totalDistributions[0].total_distributions
@@ -129,7 +146,7 @@ const getNotifications = async (req, res) => {
                         `volunteer-approval-${u.user_id}`,
                         "request",
                         `${u.full_name || u.email} is waiting for volunteer approval`,
-                        "Approve or reject the new volunteer account",
+                        "Approve the new volunteer account",
                         "/volunteers",
                         "cyan",
                         u.created_at
