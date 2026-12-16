@@ -56,21 +56,16 @@ export function MainLayout() {
     let cancelled = false;
 
     const load = async () => {
-      try {
-        const [summaryResult, notificationResult] = await Promise.allSettled([
-          canSeeSignals ? dashboardService.getSummary() : Promise.resolve(null),
-          apiClient.get('/dashboard/notifications').then((r) => r.data),
-        ]);
-        if (cancelled) return;
-        if (summaryResult.status === 'fulfilled' && summaryResult.value) setSignals(summaryResult.value);
-        if (notificationResult.status === 'fulfilled') {
-          setNotifications(Array.isArray(notificationResult.value) ? notificationResult.value : []);
-        }
-        setApiOnline(true);
-        setLastSync(new Date());
-      } catch (err) {
-        if (!cancelled && err?.code === 'NETWORK_ERROR') setApiOnline(false);
-      }
+      const [summaryResult, notificationResult] = await Promise.allSettled([
+        canSeeSignals ? dashboardService.getSummary() : Promise.resolve(null),
+        apiClient.get('/dashboard/notifications').then((r) => r.data),
+      ]);
+      if (cancelled) return;
+      const online = notificationResult.status === 'fulfilled';
+      if (summaryResult.status === 'fulfilled' && summaryResult.value) setSignals(summaryResult.value);
+      if (online) setNotifications(Array.isArray(notificationResult.value) ? notificationResult.value : []);
+      setApiOnline(online);
+      setLastSync(online ? new Date() : null);
     };
 
     load();

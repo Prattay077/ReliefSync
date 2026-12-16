@@ -106,7 +106,7 @@ export function Sidebar({ collapsed, onToggleCollapsed, mobileOpen, onNavigate, 
           <div className="sidebar__status">
             <span className={cx('status-dot', apiOnline === false && 'is-down')} aria-hidden="true" />
             <div>
-              <div className="sidebar__status-title">{apiOnline === false ? 'API unreachable' : 'All systems operational'}</div>
+              <div className="sidebar__status-title">{apiOnline === false ? 'API unreachable' : 'API connected'}</div>
               <div className="sidebar__status-sub">REST API · MySQL · JWT</div>
             </div>
           </div>
