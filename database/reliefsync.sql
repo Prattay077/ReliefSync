@@ -50,7 +50,7 @@ CREATE TABLE `assignments` (
 --
 
 INSERT INTO `assignments` (`assignment_id`, `volunteer_id`, `shelter_id`, `skill_id`, `task_title`, `task_description`, `status`, `assigned_by`, `assigned_at`, `completed_at`) VALUES
-(1, 1, 1, 1, 'Provide first aid support', NULL, 'COMPLETED', 0, '2026-08-31 17:35:52', '2026-08-31 17:40:52');
+(1, 1, 1, 1, 'Provide first aid support', NULL, 'COMPLETED', 1, '2026-08-31 17:35:52', '2026-08-31 17:40:52');
 
 -- --------------------------------------------------------
 
@@ -149,12 +149,10 @@ CREATE TABLE `distributions` (
 
 INSERT INTO `distributions` (`distribution_id`, `distribution_code`, `request_id`, `status`, `distributed_by`, `distributed_at`, `notes`) VALUES
 (2, 'DIST-1788526074993', 4, 'COMPLETED', 1, '2026-09-04 12:47:54', 'Rice distributed to shelter'),
-(3, 'DIST-1789676001967', 4, 'COMPLETED', 2, '2026-09-17 20:13:21', 'Distribution test'),
-(4, 'DIST-1789676502728', 4, 'COMPLETED', 2, '2026-09-17 20:21:42', 'Distribution test'),
-(6, 'DIST-1789676862833', 4, 'COMPLETED', 2, '2026-09-17 20:27:42', 'Distribution test'),
+(6, 'DIST-1789676862833', 4, 'COMPLETED', 2, '2026-09-17 20:27:42', 'Relief items dispatched to shelter'),
 (7, 'DIST-1789691460685', 13, 'COMPLETED', 8, '2026-09-18 00:31:00', NULL),
-(8, 'DIST-1789693426424', 13, 'PENDING', 8, '2026-09-18 01:03:46', 'Food distribution'),
-(9, 'DIST-1789694148930', 14, 'PENDING', 2, '2026-09-18 01:15:48', 'Food distribution');
+(8, 'DIST-1789693426424', 13, 'COMPLETED', 8, '2026-09-18 01:03:46', 'Food distribution'),
+(9, 'DIST-1789694148930', 14, 'COMPLETED', 2, '2026-09-18 01:15:48', 'Food distribution');
 
 -- --------------------------------------------------------
 
@@ -175,11 +173,11 @@ CREATE TABLE `distribution_items` (
 --
 
 INSERT INTO `distribution_items` (`distribution_item_id`, `distribution_id`, `request_item_id`, `item_id`, `quantity`) VALUES
-(6, 2, 2, 1, 200.00),
+(6, 2, 2, 1, 90.00),
 (12, 6, 2, 1, 50.00),
-(13, 7, 2, 1, 50.00),
-(15, 8, 2, 1, 50.00),
-(16, 8, 6, 1, 50.00);
+(13, 7, 5, 1, 50.00),
+(15, 8, 5, 1, 50.00),
+(16, 9, 6, 1, 50.00);
 
 -- --------------------------------------------------------
 
@@ -204,7 +202,7 @@ CREATE TABLE `donations` (
 
 INSERT INTO `donations` (`donation_id`, `donation_code`, `donor_id`, `shelter_id`, `status`, `received_by`, `received_at`, `notes`) VALUES
 (1, 'DNT-001', 1, 1, 'RECEIVED', 1, '2026-08-31 17:17:45', NULL),
-(2, 'DON-1789678473095', 1, 1, 'RECEIVED', 2, '2026-09-17 20:54:33', 'Food donation test');
+(2, 'DON-1789678473095', 1, 1, 'RECEIVED', 2, '2026-09-17 20:54:33', 'Food donation');
 
 -- --------------------------------------------------------
 
@@ -249,7 +247,7 @@ CREATE TABLE `donors` (
 --
 
 INSERT INTO `donors` (`donor_id`, `user_id`, `donor_code`, `donor_name`, `donor_type`, `phone`, `email`, `created_at`) VALUES
-(1, NULL, 'DON-001', 'Helping Hands Foundation', 'ORGANIZATION', '01711111111', 'contact@helpinghands.org', '2026-08-31 17:15:48');
+(1, NULL, 'DON-001', 'Helping Hands Foundation', 'ORGANIZATION', '01711111111', 'contact@helpinghands.example.org', '2026-08-31 17:15:48');
 
 -- --------------------------------------------------------
 
@@ -380,9 +378,9 @@ CREATE TABLE `inventory_transactions` (
 --
 
 INSERT INTO `inventory_transactions` (`txn_id`, `inventory_id`, `txn_type`, `quantity`, `balance_after`, `reference_type`, `reference_id`, `notes`, `created_by`, `created_at`) VALUES
-(1, 1, 'IN', 40.00, 40.00, 'MANUAL_STOCK_IN', NULL, 'Stock added through sp_add_stock', 1, '2026-08-31 16:46:09'),
-(2, 1, 'IN', 100.00, 140.00, 'MANUAL_STOCK_IN', NULL, 'Stock added through sp_add_stock', 1, '2026-08-31 17:09:44'),
-(3, 1, 'OUT', 50.00, 90.00, 'DISTRIBUTION', 1, 'Relief distribution', 1, '2026-08-31 17:10:00'),
+(1, 1, 'IN', 40.00, 40.00, 'MANUAL_STOCK_IN', NULL, 'Opening stock', 1, '2026-08-31 16:46:09'),
+(2, 1, 'IN', 100.00, 140.00, 'MANUAL_STOCK_IN', NULL, 'Stock added', 1, '2026-08-31 17:09:44'),
+(3, 1, 'OUT', 50.00, 90.00, 'INVENTORY_REDUCE', NULL, 'Stock used at the shelter', 1, '2026-08-31 17:10:00'),
 (4, 1, 'IN', 100.00, 190.00, 'DONATION', 1, 'Stock received from donation', 1, '2026-08-31 17:17:45'),
 (5, 1, 'IN', 100.00, 200.00, 'INVENTORY_ADD', NULL, NULL, 7, '2026-09-17 19:19:19'),
 (6, 1, 'OUT', 50.00, 150.00, 'DISTRIBUTION', 6, NULL, 2, '2026-09-17 20:27:42'),
@@ -390,8 +388,10 @@ INSERT INTO `inventory_transactions` (`txn_id`, `inventory_id`, `txn_type`, `qua
 (8, 2, 'IN', 50.00, 50.00, 'DONATION', 2, NULL, 2, '2026-09-17 20:54:33'),
 (9, 1, 'IN', 50.00, 300.00, 'INVENTORY_ADD', NULL, NULL, 8, '2026-09-17 22:50:06'),
 (10, 1, 'OUT', 20.00, 280.00, 'INVENTORY_REDUCE', NULL, NULL, 8, '2026-09-17 23:29:04'),
+(11, 1, 'OUT', 90.00, 100.00, 'DISTRIBUTION', 2, 'Relief distribution', 1, '2026-09-04 12:47:54'),
+(12, 1, 'OUT', 50.00, 230.00, 'DISTRIBUTION', 7, 'Relief distribution', 8, '2026-09-18 00:31:00'),
 (13, 1, 'OUT', 50.00, 180.00, 'DISTRIBUTION', 8, 'Relief distribution', 8, '2026-09-18 01:04:36'),
-(14, 1, 'OUT', 50.00, 130.00, 'DISTRIBUTION', 8, 'Relief distribution', 2, '2026-09-18 01:19:24');
+(14, 1, 'OUT', 50.00, 130.00, 'DISTRIBUTION', 9, 'Relief distribution', 2, '2026-09-18 01:19:24');
 
 -- --------------------------------------------------------
 
@@ -590,15 +590,15 @@ CREATE TABLE `relief_requests` (
 --
 
 INSERT INTO `relief_requests` (`request_id`, `request_code`, `shelter_id`, `priority`, `status`, `requested_by`, `requested_at`, `approved_by`, `approved_at`, `notes`) VALUES
-(4, 'REQ-1788523378670', 1, 'HIGH', 'PARTIALLY_DELIVERED', 1, '2026-09-04 12:02:58', NULL, NULL, 'Need rice and water'),
+(4, 'REQ-1788523378670', 1, 'HIGH', 'PARTIALLY_DELIVERED', 1, '2026-09-04 12:02:58', 1, '2026-09-04 12:30:00', 'Need rice and water'),
 (6, 'REQ-1789662391388', 1, 'HIGH', 'APPROVED', 2, '2026-09-17 16:26:31', 2, '2026-09-17 16:27:46', 'Need food and medicine'),
-(7, 'REQ-1789670494525', 2, 'MEDIUM', 'APPROVED', 2, '2026-09-17 18:41:34', 8, '2026-09-17 18:44:53', 'Admin test request'),
+(7, 'REQ-1789670494525', 2, 'MEDIUM', 'APPROVED', 2, '2026-09-17 18:41:34', 8, '2026-09-17 18:44:53', 'Supplies for Feni School Shelter'),
 (8, 'REQ-1789670934413', 1, 'HIGH', 'REQUESTED', 7, '2026-09-17 18:48:54', NULL, NULL, 'Need food and medicine'),
 (9, 'REQ-1789688414343', 1, 'HIGH', 'REQUESTED', 7, '2026-09-17 23:40:14', NULL, NULL, 'Need food and medicine'),
 (10, 'REQ-1789688488561', 1, 'HIGH', 'REQUESTED', 7, '2026-09-17 23:41:28', NULL, NULL, 'Need food and medicine'),
 (11, 'REQ-1789689026450', 1, 'HIGH', 'REQUESTED', 7, '2026-09-17 23:50:26', NULL, NULL, 'Need food and medicine'),
 (12, 'REQ-1789689412229', 1, 'HIGH', 'REQUESTED', 7, '2026-09-17 23:56:52', NULL, NULL, 'Need food and medicine'),
-(13, 'REQ-1789689613253', 1, 'HIGH', 'APPROVED', 7, '2026-09-18 00:00:13', 8, '2026-09-18 00:02:19', 'Need food and medicine'),
+(13, 'REQ-1789689613253', 1, 'HIGH', 'DELIVERED', 7, '2026-09-18 00:00:13', 8, '2026-09-18 00:02:19', 'Need food and medicine'),
 (14, 'REQ-1789693892468', 1, 'HIGH', 'PARTIALLY_DELIVERED', 2, '2026-09-18 01:11:32', 2, '2026-09-18 01:14:07', 'Need food items');
 
 -- --------------------------------------------------------
@@ -620,10 +620,24 @@ CREATE TABLE `relief_request_items` (
 --
 
 INSERT INTO `relief_request_items` (`request_item_id`, `request_id`, `item_id`, `requested_qty`, `fulfilled_qty`) VALUES
-(2, 4, 1, 300.00, 150.00),
+(2, 4, 1, 300.00, 140.00),
 (3, 4, 2, 200.00, 0.00),
-(5, 13, 1, 100.00, 0.00),
-(6, 14, 1, 100.00, 50.00);
+(5, 13, 1, 100.00, 100.00),
+(6, 14, 1, 100.00, 50.00),
+(7, 6, 1, 60.00, 0.00),
+(8, 6, 3, 20.00, 0.00),
+(9, 7, 4, 50.00, 0.00),
+(10, 7, 2, 100.00, 0.00),
+(11, 8, 1, 50.00, 0.00),
+(12, 8, 3, 30.00, 0.00),
+(13, 9, 1, 40.00, 0.00),
+(14, 9, 3, 20.00, 0.00),
+(15, 10, 1, 30.00, 0.00),
+(16, 10, 3, 15.00, 0.00),
+(17, 11, 1, 25.00, 0.00),
+(18, 11, 3, 10.00, 0.00),
+(19, 12, 1, 20.00, 0.00),
+(20, 12, 3, 25.00, 0.00);
 
 -- --------------------------------------------------------
 
@@ -673,8 +687,8 @@ CREATE TABLE `shelters` (
 --
 
 INSERT INTO `shelters` (`shelter_id`, `shelter_code`, `shelter_name`, `shelter_type`, `district`, `upazila`, `address`, `total_capacity`, `operational_status`, `created_by`, `created_at`, `current_occupancy`) VALUES
-(1, 'SH-001', 'Feni Central Shelter', 'COLLECTIVE', 'Feni', 'Feni Sadar', 'Feni Government School', 500, 'OPEN', NULL, '2026-08-31 15:58:30', 500),
-(2, 'SH-002', 'Feni School Shelter', 'TEMPORARY', 'Feni', 'Feni Sadar', 'Feni School Road', 400, 'OPEN', NULL, '2026-09-08 08:17:04', 150);
+(1, 'SH-001', 'Feni Central Shelter', 'COLLECTIVE', 'Feni', 'Feni Sadar', 'Feni Government School', 500, 'OPEN', NULL, '2026-08-31 15:58:30', 6),
+(2, 'SH-002', 'Feni School Shelter', 'TEMPORARY', 'Feni', 'Feni Sadar', 'Feni School Road', 400, 'OPEN', NULL, '2026-09-08 08:17:04', 0);
 
 -- --------------------------------------------------------
 
@@ -698,10 +712,10 @@ CREATE TABLE `shelter_admissions` (
 --
 
 INSERT INTO `shelter_admissions` (`admission_id`, `family_id`, `shelter_id`, `admitted_member_count`, `admitted_by`, `admitted_at`, `discharged_at`, `status`) VALUES
-(1, 1, 1, 3, 1, '2026-08-31 16:09:57', NULL, 'ACTIVE'),
+(1, 1, 1, 3, 1, '2026-08-31 16:09:57', '2026-09-17 18:14:00', 'DISCHARGED'),
 (2, 2, 1, 2, 1, '2026-08-31 16:29:22', NULL, 'ACTIVE'),
-(3, 1, 1, 4, 7, '2026-09-17 18:15:01', NULL, 'ACTIVE'),
-(4, 1, 1, 4, 7, '2026-09-17 18:28:28', NULL, 'ACTIVE'),
+(3, 1, 1, 4, 7, '2026-09-17 18:15:01', '2026-09-17 18:28:00', 'DISCHARGED'),
+(4, 1, 1, 4, 7, '2026-09-17 18:28:28', '2026-09-17 18:29:00', 'DISCHARGED'),
 (5, 1, 1, 4, 2, '2026-09-17 18:29:56', NULL, 'ACTIVE');
 
 --
@@ -870,9 +884,7 @@ CREATE TABLE `users` (
 
 INSERT INTO `users` (`user_id`, `role_id`, `full_name`, `email`, `password_hash`, `phone`, `status`, `created_at`) VALUES
 (1, 1, 'Admin User', 'admin@reliefsync.com', '$2b$10$gszwV7lbqvv2kfd6CMzdQO2ylLQpTn3Q8SPCowjxJQzZ81m31D.zO', '01700000000', 'ACTIVE', '2026-09-04 11:59:15'),
-(2, 1, 'Test Admin', 'admin@test.com', '$2b$10$xs84hGgIDNy7KUaC8aNASOzrSjYm4LisTiNLU0KTJGOH.TrzT/4Qi', '01700000000', 'ACTIVE', '2026-09-17 12:36:29'),
-(5, 4, 'Test Volunteer', 'volunteer@test.com', '$2b$10$m//MzD0PNZhu.UTgZrM2werhJiVLr8191xNdgtAHO5/KNMHRPx0j2', '01800000000', 'ACTIVE', '2026-09-17 13:57:42'),
-(6, 1, 'System Admin', 'admin@sync.com', '$2b$10$5Uco3Tpiys1eF5M14CBR..0mc6p2JsrRqsue/9ljT7l7j.Jcg4FHy', '01700000001', 'ACTIVE', '2026-09-17 17:44:19'),
+(2, 1, 'Test Admin', 'test.admin@example.com', '$2b$10$xs84hGgIDNy7KUaC8aNASOzrSjYm4LisTiNLU0KTJGOH.TrzT/4Qi', '01700000000', 'INACTIVE', '2026-09-17 12:36:29'),
 (7, 2, 'Shelter Manager A', 'manager@reliefsync.com', '$2b$10$hSh6nZ1ZhdqW/RP.5GoJaOPZBhsFDRloDVl.0otq4sa9rGcHDVTIq', '01700000002', 'ACTIVE', '2026-09-17 17:44:27'),
 (8, 3, 'Relief Manager A', 'relief@reliefsync.com', '$2b$10$MCpHMlWV97gpzdkYQmZve.xZE46V5CfhQ4mYq1zyIBEnBs/JzXuq2', '01700000003', 'ACTIVE', '2026-09-17 17:44:40'),
 (9, 4, 'Volunteer A', 'volunteer@reliefsync.com', '$2b$10$raqc86wIu0tbi4MRJeZMSOm9cMse0wLZKbAQHU8BporZr4KuCtO7C', '01700000004', 'ACTIVE', '2026-09-17 17:44:47'),
@@ -900,7 +912,7 @@ CREATE TABLE `volunteers` (
 --
 
 INSERT INTO `volunteers` (`volunteer_id`, `user_id`, `volunteer_code`, `volunteer_name`, `phone`, `email`, `availability`, `created_at`) VALUES
-(1, NULL, 'VOL-001', 'Arif Hossain', '01900000001', 'arif@example.com', 'BUSY', '2026-08-31 17:23:39'),
+(1, NULL, 'VOL-001', 'Arif Hossain', '01900000001', 'arif@example.com', 'AVAILABLE', '2026-08-31 17:23:39'),
 (3, NULL, 'VOL-002', 'Rahim Ahmed', '01800000000', 'rahim@example.com', 'AVAILABLE', '2026-09-11 17:13:38');
 
 -- --------------------------------------------------------
@@ -959,7 +971,7 @@ CREATE ALGORITHM=UNDEFINED SQL SECURITY INVOKER VIEW `medical_support_view`  AS 
 --
 DROP TABLE IF EXISTS `vw_shelter_capacity`;
 
-CREATE ALGORITHM=UNDEFINED SQL SECURITY INVOKER VIEW `vw_shelter_capacity`  AS SELECT `s`.`shelter_id` AS `shelter_id`, `s`.`shelter_code` AS `shelter_code`, `s`.`shelter_name` AS `shelter_name`, `s`.`district` AS `district`, `s`.`total_capacity` AS `total_capacity`, coalesce(sum(case when `sa`.`status` = 'ACTIVE' then `sa`.`admitted_member_count` else 0 end),0) AS `current_occupancy`, `s`.`total_capacity`- coalesce(sum(case when `sa`.`status` = 'ACTIVE' then `sa`.`admitted_member_count` else 0 end),0) AS `available_capacity`, CASE WHEN `s`.`operational_status` = 'CLOSED' THEN 'CLOSED' WHEN coalesce(sum(case when `sa`.`status` = 'ACTIVE' then `sa`.`admitted_member_count` else 0 end),0) >= `s`.`total_capacity` THEN 'FULL' WHEN coalesce(sum(case when `sa`.`status` = 'ACTIVE' then `sa`.`admitted_member_count` else 0 end),0) >= `s`.`total_capacity` * 0.80 THEN 'NEARLY_FULL' ELSE 'AVAILABLE' END AS `capacity_status` FROM (`shelters` `s` left join `shelter_admissions` `sa` on(`s`.`shelter_id` = `sa`.`shelter_id`)) GROUP BY `s`.`shelter_id`, `s`.`shelter_code`, `s`.`shelter_name`, `s`.`district`, `s`.`total_capacity`, `s`.`operational_status` ;
+CREATE ALGORITHM=UNDEFINED SQL SECURITY INVOKER VIEW `vw_shelter_capacity`  AS SELECT `s`.`shelter_id` AS `shelter_id`, `s`.`shelter_code` AS `shelter_code`, `s`.`shelter_name` AS `shelter_name`, `s`.`district` AS `district`, `s`.`total_capacity` AS `total_capacity`, coalesce(sum(case when `sa`.`status` = 'ACTIVE' then `sa`.`admitted_member_count` else 0 end),0) AS `current_occupancy`, `s`.`total_capacity`- coalesce(sum(case when `sa`.`status` = 'ACTIVE' then `sa`.`admitted_member_count` else 0 end),0) AS `available_capacity`, CASE WHEN `s`.`operational_status` IN ('TEMPORARILY_CLOSED','DAMAGED','EVACUATING') THEN 'CLOSED' WHEN coalesce(sum(case when `sa`.`status` = 'ACTIVE' then `sa`.`admitted_member_count` else 0 end),0) >= `s`.`total_capacity` THEN 'FULL' WHEN coalesce(sum(case when `sa`.`status` = 'ACTIVE' then `sa`.`admitted_member_count` else 0 end),0) >= `s`.`total_capacity` * 0.80 THEN 'NEARLY_FULL' ELSE 'AVAILABLE' END AS `capacity_status` FROM (`shelters` `s` left join `shelter_admissions` `sa` on(`s`.`shelter_id` = `sa`.`shelter_id`)) GROUP BY `s`.`shelter_id`, `s`.`shelter_code`, `s`.`shelter_name`, `s`.`district`, `s`.`total_capacity`, `s`.`operational_status` ;
 
 --
 -- Indexes for dumped tables
