@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 56" width="1200" height="56" role="presentation">
+<style>.run{stroke-dasharray:7 200;opacity:0}.ring{opacity:0}
+@media (prefers-reduced-motion:no-preference){.run{animation:run 8s ease-in-out infinite}.ring{animation:ring 8s ease-out infinite;transform-box:fill-box;transform-origin:center}}
+@keyframes run{0%,6%{stroke-dashoffset:7;opacity:0}12%,50%{opacity:1}58%,100%{stroke-dashoffset:-100;opacity:0}}
+@keyframes ring{0%,55%{opacity:0;transform:scale(1)}59%{opacity:.7}85%,100%{opacity:0;transform:scale(1.5)}}</style>
+<defs><linearGradient id="l" gradientUnits="userSpaceOnUse" x1="40" x2="1160" y1="0" y2="0"><stop stop-color="#0F766E" stop-opacity="0"/><stop offset=".3" stop-color="#14918A"/><stop offset=".7" stop-color="#14918A"/><stop offset="1" stop-color="#0F766E" stop-opacity="0"/></linearGradient></defs>
+<g fill="none" stroke="url(#l)" stroke-width="1.6" stroke-linecap="round"><path d="M40 28Q83.8 24.3 127.7 28Q171.5 38.2 215.3 28Q259.2 14.1 303 28Q346.8 41.9 390.7 28Q434.5 17.8 478.3 28Q522.2 31.7 566 28"/><path d="M1160 28Q1116.2 24.3 1072.3 28Q1028.5 38.2 984.7 28Q940.8 14.1 897 28Q853.2 41.9 809.3 28Q765.5 17.8 721.7 28Q677.8 31.7 634 28"/></g>
+<g fill="none" stroke="#22B8D3" stroke-width="3" stroke-linecap="round"><path class="run" pathLength="100" d="M40 28Q83.8 24.3 127.7 28Q171.5 38.2 215.3 28Q259.2 14.1 303 28Q346.8 41.9 390.7 28Q434.5 17.8 478.3 28Q522.2 31.7 566 28"/><path class="run" pathLength="100" d="M1160 28Q1116.2 24.3 1072.3 28Q1028.5 38.2 984.7 28Q940.8 14.1 897 28Q853.2 41.9 809.3 28Q765.5 17.8 721.7 28Q677.8 31.7 634 28"/></g>
+<circle class="ring" cx="600" cy="28" r="18" fill="none" stroke="#FF7A59" stroke-width="1.6"/>
+<circle cx="600" cy="28" r="18" fill="#0C1A2B" stroke="#22D3EE" stroke-width="1.5"/>
+<g transform="translate(590 18) scale(0.833)" fill="none" stroke="#CFFAFE" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></g>
+</svg>

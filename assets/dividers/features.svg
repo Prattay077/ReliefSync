@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 56" width="1200" height="56" role="presentation">
+<style>.run{stroke-dasharray:7 200;opacity:0}.ring{opacity:0}
+@media (prefers-reduced-motion:no-preference){.run{animation:run 8s ease-in-out infinite}.ring{animation:ring 8s ease-out infinite;transform-box:fill-box;transform-origin:center}}
+@keyframes run{0%,6%{stroke-dashoffset:7;opacity:0}12%,50%{opacity:1}58%,100%{stroke-dashoffset:-100;opacity:0}}
+@keyframes ring{0%,55%{opacity:0;transform:scale(1)}59%{opacity:.7}85%,100%{opacity:0;transform:scale(1.5)}}</style>
+<defs><linearGradient id="l" gradientUnits="userSpaceOnUse" x1="40" x2="1160" y1="0" y2="0"><stop stop-color="#0F766E" stop-opacity="0"/><stop offset=".3" stop-color="#14918A"/><stop offset=".7" stop-color="#14918A"/><stop offset="1" stop-color="#0F766E" stop-opacity="0"/></linearGradient></defs>
+<g fill="none" stroke="url(#l)" stroke-width="1.6" stroke-linecap="round"><path d="M40 28L260.9 28L287.2 16L418.7 16L445 28L566 28"/><path d="M1160 28L939.1 28L912.8 16L781.3 16L755 28L634 28"/></g>
+<g fill="none" stroke="#22B8D3" stroke-width="3" stroke-linecap="round"><path class="run" pathLength="100" d="M40 28L260.9 28L287.2 16L418.7 16L445 28L566 28"/><path class="run" pathLength="100" d="M1160 28L939.1 28L912.8 16L781.3 16L755 28L634 28"/></g>
+<circle class="ring" cx="600" cy="28" r="18" fill="none" stroke="#FF7A59" stroke-width="1.6"/>
+<circle cx="600" cy="28" r="18" fill="#0C1A2B" stroke="#22D3EE" stroke-width="1.5"/>
+<g transform="translate(590 18) scale(0.833)" fill="none" stroke="#CFFAFE" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z"/><path d="m7 16.5-4.74-2.85"/><path d="m7 16.5 5-3"/><path d="M7 16.5v5.17"/><path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z"/><path d="m17 16.5-5-3"/><path d="m17 16.5 4.74-2.85"/><path d="M17 16.5v5.17"/><path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z"/><path d="M12 8 7.26 5.15"/><path d="m12 8 4.74-2.85"/><path d="M12 13.5V8"/></g>
+</svg>
