@@ -1,677 +1,408 @@
-# ReliefSync — Disaster Relief Management System
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="assets/banner-mobile.svg">
+    <img src="assets/banner.svg" width="100%" alt="ReliefSync. The right help to the right shelter, in sync. Donations, requests, medical teams and volunteers travel across a contour map and reach the shelters at the same moment.">
+  </picture>
+</p>
 
-> A full-stack, role-based disaster relief coordination platform for managing shelters, displaced families, admissions, inventory, relief requests, distributions, donations, volunteers, medical support, audit history, and operational notifications from one place.
-
-ReliefSync was built to model the workflow of a real emergency response operation rather than act as a simple CRUD dashboard. The system connects shelter capacity, family admissions, stock movement, relief requests, donations, volunteer assignments, medical support, approvals, and audit logging so that an action in one module updates the rest of the system consistently.
-
----
+<p align="center">
+  A disaster relief management system for shelters, families, supplies and the people who run them.<br>
+  <a href="#getting-started">Run it</a> ·
+  <a href="#screenshots">See it</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#database-design">Database</a> ·
+  <a href="Documentation/README.md">Project report</a>
+</p>
 
 ## Overview
 
-During a disaster, relief information quickly becomes fragmented: families need shelter, shelters need supplies, managers need approvals, volunteers need assignments, donors need a clear contribution flow, and administrators need visibility over everything happening in the system.
+After a flood or a cyclone, the same facts live in five different notebooks. One person knows which shelter is full. Another knows how much rice is left. A third has approved a request that nobody has sent. Families wait while those notebooks are compared.
 
-**ReliefSync brings those workflows together in one role-aware platform.**
+ReliefSync puts those facts in one database and gives each role its own way in. Admit a family and the shelter's free places go down. Dispatch supplies and the shelter's stock, the request and the stock history change together, or not at all.
 
-Each user sees a workspace tailored to their responsibilities:
+| Role | What they do here |
+| :-- | :-- |
+| **Admin** | Runs the whole system: accounts, shelters, medical teams, approvals and the audit log |
+| **Shelter Manager** | Registers families and looks after admissions, stock and relief requests for their own shelter |
+| **Relief Manager** | Approves requests, dispatches supplies and receives donations |
+| **Volunteer** | Sees their assigned shelter and tasks, and reports low stock |
+| **Donor** | Offers donations and follows what happened to them |
 
-- **Admin** — system-wide command center, users, shelters, volunteers, audit logs, medical teams, approvals and oversight
-- **Shelter Manager** — own-shelter families, admissions, inventory, donations, distributions and relief requests
-- **Relief Manager** — request approval, dispatch, distribution and operational coordination
-- **Volunteer** — assigned shelter, tasks, skills, stock visibility and low-stock reporting
-- **Donor** — donation creation, donation history and status tracking
+<img src="assets/dividers/features.svg" width="100%" alt="">
 
----
+## Features
 
-## Highlights
+<table>
+<tr>
+<td width="50%" valign="top">
 
-- Role-based dashboards and navigation
-- JWT authentication and server-side role authorization
-- Shelter capacity and occupancy tracking
-- Family registration, family members, admission and discharge workflows
-- Admission-aware family-member limits
-- Inventory stock-in / stock-out with transaction history
-- Brand-new inventory item creation with reorder levels
-- Volunteer low-stock reporting to the assigned Shelter Manager
-- Relief request approval and multi-stage / partial fulfillment
-- Distribution tracking with stock deduction
-- Donation submission, receipt and inventory integration
-- Volunteer registration approval, skill management and shelter/task assignments
-- Volunteer task completion and assigned-shelter family visibility
-- Medical support requests, team assignment and completion workflow
-- Medical team workload control — teams become **BUSY** at the active-case limit
-- Admin-created shelters, staff accounts and medical teams
-- Profile and password management for every role
-- Account-deletion workflow with Admin approval for staff/volunteers
-- Donor self-service account deletion
-- Recipient-focused notifications
-- Search, filters, status badges, drawers/modals and export actions
-- Responsive role-aware interface
-- Centralized audit logging for important system activity
+**Families and admissions**
 
----
+Register a family and its members, admit it to a shelter, discharge it later. A family can have only one active stay, and a full shelter refuses new arrivals.
 
-## Tech Stack
+</td>
+<td width="50%" valign="top">
 
-| Layer | Technology |
-| --- | --- |
-| Frontend | React 19, Vite, React Router, Axios |
-| UI | Custom CSS, Lucide React icons, Framer Motion |
-| Backend | Node.js, Express 5 |
-| Authentication | JWT + bcrypt |
-| Database | MySQL / MariaDB |
-| Database Access | mysql2 connection pool |
-| Local Development | XAMPP / phpMyAdmin |
-| API Style | REST |
+**Shelters**
 
-### Default local ports
+Capacity, live occupancy and status for every shelter. Managers work only with the shelters assigned to them.
 
-| Service | Address |
-| --- | --- |
-| Frontend | `http://localhost:3000` |
-| Backend API | `http://localhost:5000` |
-| phpMyAdmin | `http://localhost/phpmyadmin` |
+</td>
+</tr>
+<tr>
+<td valign="top">
 
----
+**Inventory**
 
-## Project Structure
+Stock per shelter and item, with reorder levels. Every movement is written to a ledger with the balance after it.
 
-```text
-ReliefSync-Final/
-│
-├── backend/
-│   ├── config/            # Database configuration
-│   ├── controllers/       # Application/business logic
-│   ├── middleware/        # JWT + role authorization
-│   ├── routes/            # REST API routes
-│   ├── scripts/           # Utility scripts
-│   ├── utils/             # Shared backend helpers
-│   ├── .env.example
-│   ├── package.json
-│   └── server.js
-│
-├── frontend/
-│   ├── public/
-│   ├── src/
-│   │   ├── components/    # Reusable UI and layout components
-│   │   ├── context/       # Auth / toast state
-│   │   ├── hooks/
-│   │   ├── layouts/
-│   │   ├── pages/         # Dashboards + feature pages
-│   │   ├── routes/
-│   │   ├── services/      # API clients
-│   │   └── utils/
-│   ├── package.json
-│   └── vite.config.js
-│
-├── database/
-│   ├── reliefsync.sql
-│   ├── 27_inventory_stock_reports.sql
-│   └── 29_account_deletion_requests.sql
-│
-└── README.md
+</td>
+<td valign="top">
+
+**Relief requests**
+
+A request can list several items. It moves from requested to approved to delivered, and can be delivered in parts.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+**Distributions**
+
+Dispatching takes the stock out, updates each requested line and sets the request status in a single transaction.
+
+</td>
+<td valign="top">
+
+**Donations**
+
+Donors offer items to a shelter. When a Relief Manager or Admin receives them, they are added to that shelter's stock.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+**Volunteers**
+
+Sign-up with admin approval, skills, shelter assignments, and low-stock reports that go straight to the shelter's manager.
+
+</td>
+<td valign="top">
+
+**Medical support**
+
+Cases are assigned to a team or a volunteer. A team with five open cases is marked busy and takes no more.
+
+</td>
+</tr>
+</table>
+
+Around these sit role-based dashboards, a notification feed, search and CSV export on tables, a <kbd>Ctrl</kbd> <kbd>K</kbd> command palette, and an account-closing process that keeps past records intact.
+
+<details>
+<summary><b>Who can do what</b></summary>
+
+<br>
+
+| | Admin | Shelter Manager | Relief Manager | Volunteer | Donor |
+| :-- | :-: | :-: | :-: | :-: | :-: |
+| Users and shelters | Manage | View shelters | View shelters | – | – |
+| Families | Manage | Register, view | View | View at assigned shelter | – |
+| Admissions | Manage | Own shelter | View | – | – |
+| Inventory | Manage | Own shelter | Manage | View at assigned shelter | – |
+| Low-stock reports | – | Acknowledge | – | Send | – |
+| Relief requests | Manage | Create for own shelter | Approve, cancel | – | – |
+| Distributions | Dispatch | View own shelter | Dispatch | – | – |
+| Donations | Receive | View own shelter | Receive | – | Create, view own |
+| Volunteers | Approve, assign | – | View, assign | Own profile and tasks | – |
+| Medical support | Manage | Create, view | Manage | – | – |
+| Audit log | View | – | – | – | – |
+
+</details>
+
+<img src="assets/dividers/architecture.svg" width="100%" alt="">
+
+## Architecture
+
+The browser never talks to the database. Apart from sign-in, sign-up and a few public lists such as shelters, every request carries a signed token, and the server checks who is asking, what their role allows and which shelter they belong to before a query runs.
+
+```mermaid
+flowchart TB
+    subgraph Browser["Browser, port 3000"]
+        direction LR
+        UI["React pages<br/>one workspace per role"] --> AX["Axios services<br/>attach the token"]
+    end
+    subgraph Server["Express API, port 5000"]
+        direction LR
+        AUTH["Token check<br/>is the account active?"] --> ROLE["Role check"] --> CTRL["Controllers<br/>shelter scope and rules"]
+    end
+    subgraph Data["MySQL or MariaDB, port 3306"]
+        direction LR
+        TX[("Tables and views")] --> TR["Trigger writes an audit<br/>row for each admission"]
+    end
+    Browser -- "JSON over /api" --> Server
+    Server -- "parameterised SQL in transactions" --> Data
+
+    classDef web fill:#0F766E,stroke:#22D3EE,color:#F8FAFC
+    classDef api fill:#0B1220,stroke:#22D3EE,color:#F8FAFC
+    classDef db fill:#FF7A59,stroke:#0B1220,color:#0B1220
+    class UI,AX web
+    class AUTH,ROLE,CTRL api
+    class TX,TR db
 ```
 
----
+How a request for supplies reaches a shelter:
 
-## Core Modules
-
-### 1. Authentication & Role-Based Access
-
-ReliefSync uses JWT authentication. Protected API routes validate both the token and the user's role on the server.
-
-Public self-registration is available for:
-
-- Volunteer
-- Donor
-
-Administrative/staff accounts such as Admin, Shelter Manager and Relief Manager are created by an Admin.
-
-A newly registered Volunteer must be approved before gaining normal access.
-
-### 2. Family Management
-
-The system supports:
-
-- Registering affected families
-- Priority and location tracking
-- Family-member records
-- Viewing members from family and shelter views
-- Limiting recorded members to the admitted-member count
-- Admin removal of invalid family/member records
-
-### 3. Shelter Admissions
-
-Admissions connect families directly to shelters.
-
-When a family is admitted:
-
-- an admission record is created
-- family status becomes **SHELTERED**
-- shelter occupancy increases
-- duplicate active admission is prevented
-- the event is captured in audit history
-
-When discharged:
-
-- admission becomes **DISCHARGED**
-- discharge time is recorded
-- shelter occupancy decreases
-- family status is updated appropriately
-
-### 4. Shelter Management
-
-Admins can create new shelters with capacity, location and type information.
-
-Shelter Managers operate only on their assigned shelter. Their relevant admissions, requests, donations and distributions are filtered server-side.
-
-### 5. Inventory Management
-
-Inventory is tracked per shelter and per item.
-
-Supported operations include:
-
-- Add stock
-- Reduce / issue stock
-- Create a new inventory item
-- Set a reorder level
-- Detect low stock
-- Record inventory transactions
-
-Inventory movements caused by donations and distributions are also reflected in shelter inventory.
-
-### 6. Volunteer Low-Stock Reports
-
-A Volunteer assigned to a shelter can report low or empty stock items.
-
-Flow:
-
-```text
-Volunteer notices low stock
-        ↓
-Report sent for assigned shelter
-        ↓
-Shelter Manager sees the report
-        ↓
-Manager acknowledges the report
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> REQUESTED: Shelter Manager asks
+    REQUESTED --> APPROVED: Relief Manager approves
+    APPROVED --> PARTIALLY_DELIVERED: some items sent
+    APPROVED --> DELIVERED: everything sent
+    PARTIALLY_DELIVERED --> DELIVERED: the rest sent
+    REQUESTED --> CANCELLED
+    APPROVED --> CANCELLED
+    DELIVERED --> [*]
+    CANCELLED --> [*]
 ```
 
-Duplicate open reports for the same stock line are prevented.
-
-### 7. Relief Requests
-
-Shelter operations can create relief requests with multiple requested items.
-
-The workflow supports:
-
 ```text
-PENDING
-   ↓
-APPROVED
-   ↓
-PARTIALLY_DELIVERED
-   ↓
-DELIVERED
+backend/        Express API: routes, controllers, middleware, utils
+frontend/       React app: pages, components, hooks, services, styles
+database/       Schema with demo data, and two migrations
+Documentation/  Course report, proposal and final slides
+assets/         Banner, dividers and screenshots used on this page
 ```
 
-A partially fulfilled request remains dispatchable until every requested line has been fulfilled.
+<img src="assets/dividers/database.svg" width="100%" alt="">
 
-### 8. Distributions
+## Database design
 
-Approved relief requests can be dispatched to shelters.
+The schema has **36 tables, 2 views, 53 foreign keys and 1 trigger**. The diagram shows the tables that carry the main flow.
 
-A distribution:
+```mermaid
+erDiagram
+    families ||--|{ family_members : "includes"
+    families ||--o{ shelter_admissions : "stays"
+    shelters ||--o{ shelter_admissions : "hosts"
+    shelters ||--o{ shelter_inventory : "stores"
+    items ||--o{ shelter_inventory : ""
+    shelter_inventory ||--o{ inventory_transactions : "ledger"
+    shelters ||--o{ relief_requests : "asks for"
+    relief_requests ||--|{ relief_request_items : "lists"
+    items ||--o{ relief_request_items : ""
+    relief_requests ||--o{ distributions : "answered by"
+    distributions ||--|{ distribution_items : "contains"
+    relief_request_items ||--o{ distribution_items : "fulfils"
+    donors ||--o{ donations : "gives"
+    donations ||--|{ donation_items : "contains"
+    shelters ||--o{ donations : "receives"
 
-- records the destination shelter
-- records dispatched items and quantities
-- deducts inventory
-- contributes toward each request item's fulfilled quantity
-- updates request status based on actual item-level fulfillment
-
-### 9. Donations
-
-Donors can create donations and track their status.
-
-When an authorized manager receives a donation:
-
-- donation status updates
-- donated quantities are added to the receiving shelter inventory
-- the stock movement is recorded
-
-### 10. Volunteer Management
-
-Admins / authorized managers can:
-
-- review Volunteer registrations
-- approve Volunteers
-- view availability and skills
-- assign Volunteers to a shelter task
-
-Volunteers can:
-
-- update their own skills
-- see their assigned shelter
-- view shelter families and members
-- view assignments
-- mark active tasks complete
-- inspect shelter inventory
-- report low stock
-
-### 11. Medical Support
-
-The Medical module supports:
-
-- creating medical-support requests
-- adding Medical Teams
-- assigning a team and/or eligible Volunteer
-- reassigning support
-- marking assigned medical support as completed
-- maintaining medical support history
-
-Medical teams have workload-aware availability. A team with **5 active cases** becomes **BUSY** and cannot accept another case until an active case is completed.
-
-### 12. User & Profile Management
-
-Every signed-in user can manage their own profile and password.
-
-Admins can:
-
-- view all users
-- create staff/users
-- activate/deactivate accounts
-- assign Shelter Managers to shelters
-- review account-deletion requests
-
-### 13. Account Deletion Workflow
-
-Account removal preserves historical operational records through safe account closure rather than deleting dependent history.
-
-- **Donor:** can delete their own account directly after password confirmation
-- **Admin / Shelter Manager / Relief Manager / Volunteer:** submits an account-deletion request
-- access is paused while the request is pending
-- an Admin can approve or reject the request
-- an Admin cannot approve their own deletion request
-
-### 14. Notifications
-
-Notifications are role-aware and recipient-focused.
-
-A user does **not** receive a notification for their own action. Instead, the notification area surfaces relevant events that require or inform that user, such as:
-
-- approval requests
-- new assignments
-- low-stock reports
-- donation updates
-- medical-support attention
-- account-deletion requests
-
-### 15. Audit Logs
-
-Important system events are written to `audit_logs`, including administrative actions and operational changes such as user creation, shelter creation, medical-team creation and admission-related activity.
-
-Audit Logs are available to Admin users for system oversight.
-
----
-
-## Database Design
-
-The base schema contains **36 tables/views**, covering users, roles, shelters, families, inventory, donations, requests, distributions, medical support, Volunteers and audit history.
-
-Key relationships include:
-
-```text
-users ─────────────── roles
-  │
-  ├── shelter_managers ─── shelters
-  ├── volunteers ───────── assignments
-  └── donors ───────────── donations
-
-families ── family_members
-   │
-   └── shelter_admissions ── shelters
-
-shelters ── shelter_inventory ── items
-                           │
-                           └── inventory_transactions
-
-relief_requests ── relief_request_items
-       │
-       └── distributions ── distribution_items
-
-medical_requests ── medical_assignments ── medical_teams
+    shelters {
+        int shelter_id PK
+        varchar shelter_code UK
+        int total_capacity
+        int current_occupancy
+        enum operational_status
+    }
+    shelter_admissions {
+        int admission_id PK
+        int family_id FK
+        int shelter_id FK
+        int admitted_member_count
+        enum status
+    }
+    shelter_inventory {
+        int inventory_id PK
+        int shelter_id FK
+        int item_id FK
+        int quantity
+        int reorder_level
+    }
+    relief_requests {
+        int request_id PK
+        varchar request_code UK
+        int shelter_id FK
+        enum priority
+        enum status
+    }
+    relief_request_items {
+        int request_item_id PK
+        int request_id FK
+        int item_id FK
+        int requested_qty
+        int fulfilled_qty
+    }
 ```
 
-Two additional migration files extend the final project with:
+<details>
+<summary><b>All tables by area</b></summary>
 
-- `inventory_stock_reports`
-- `account_deletion_requests`
-- `users.deleted_at`
+<br>
 
----
+| Area | Tables |
+| :-- | :-- |
+| People and access | `users` `roles` `account_deletion_requests` `audit_logs` `shelter_managers` |
+| Families | `families` `family_members` `shelter_admissions` `special_need_types`* `member_special_needs`* |
+| Shelters and disasters | `shelters` `facilities`* `shelter_facilities`* `disasters` `disaster_areas`* `emergency_registrations` |
+| Stock | `items` `item_categories` `shelter_inventory` `inventory_transactions` `inventory_stock_reports` |
+| Requests and deliveries | `relief_requests` `relief_request_items` `distributions` `distribution_items` |
+| Donations | `donors` `donations` `donation_items` |
+| Volunteers | `volunteers` `skills` `volunteer_skills` `assignments` |
+| Medical | `medical_teams` `medical_requests` `medical_assignments` |
+| Offline entry | `offline_sync_queue` |
+| Views | `vw_shelter_capacity` `medical_support_view`* |
 
-# Getting Started
+\* Designed and created, but not used by the application yet.
 
-## Prerequisites
+</details>
 
-Install:
+## Tech stack
 
-- **Node.js 18+**
-- **npm**
-- **XAMPP** or another MySQL/MariaDB server
+| Layer | Built with |
+| :-- | :-- |
+| **Interface** | ![React 19](https://img.shields.io/badge/React_19-0B1220?style=flat-square&logo=react&logoColor=22D3EE) ![React Router 7](https://img.shields.io/badge/React_Router_7-0B1220?style=flat-square&logo=reactrouter&logoColor=22D3EE) ![Vite 8](https://img.shields.io/badge/Vite_8-0B1220?style=flat-square&logo=vite&logoColor=22D3EE) Framer Motion, Axios, Lucide icons, hand-written CSS |
+| **API** | ![Node.js](https://img.shields.io/badge/Node.js-0F766E?style=flat-square&logo=nodedotjs&logoColor=F8FAFC) ![Express 5](https://img.shields.io/badge/Express_5-0F766E?style=flat-square&logo=express&logoColor=F8FAFC) JSON Web Tokens, bcrypt |
+| **Data** | ![MySQL](https://img.shields.io/badge/MySQL-FF7A59?style=flat-square&logo=mysql&logoColor=0B1220) ![MariaDB](https://img.shields.io/badge/MariaDB-FF7A59?style=flat-square&logo=mariadb&logoColor=0B1220) `mysql2` connection pool |
+| **Checks** | ESLint |
 
-Verify Node.js and npm:
+<img src="assets/dividers/setup.svg" width="100%" alt="">
+
+## Getting started
+
+You need [Node.js](https://nodejs.org) 20.19+, 22.13+ or 24+, and a MySQL or MariaDB server. [XAMPP](https://www.apachefriends.org) is the easiest way to get one on Windows.
+
+**1. Get the code**
 
 ```bash
-node -v
-npm -v
+git clone https://github.com/Prattay077/ReliefSync.git
+cd ReliefSync
 ```
 
----
+**2. Create the database**
 
-## 1. Clone the Repository
-
-```bash
-git clone <your-repository-url>
-cd ReliefSync-Final
-```
-
----
-
-## 2. Set Up the Database
-
-Start **Apache** and **MySQL** from XAMPP, then open:
-
-```text
-http://localhost/phpmyadmin
-```
-
-### Import the main database
-
-Import:
+Start MySQL in XAMPP, open <http://localhost/phpmyadmin> and import these three files in order. The first one creates the `reliefsync` database. Select that database before you import the other two.
 
 ```text
 database/reliefsync.sql
-```
-
-This creates the `reliefsync` database with the main schema and demo data.
-
-### Run the final migrations
-
-After importing `reliefsync.sql`, select the `reliefsync` database in phpMyAdmin and run these files **in this order**:
-
-```text
 database/27_inventory_stock_reports.sql
 database/29_account_deletion_requests.sql
 ```
 
-These are required for the final project's stock-reporting and account-deletion features.
-
-> If you are starting from an older copy of the database, using a fresh import is recommended to avoid schema mismatch.
-
----
-
-## 3. Configure the Backend
-
-Open a terminal in:
-
-```text
-backend/
-```
-
-Create `.env` from `.env.example`.
-
-### Windows
+**3. Start the API**
 
 ```bash
+cd backend
 copy .env.example .env
-```
-
-### macOS / Linux
-
-```bash
-cp .env.example .env
-```
-
-Default development configuration:
-
-```env
-DB_HOST=localhost
-DB_USER=root
-DB_PASSWORD=
-DB_NAME=reliefsync
-DB_PORT=3306
-PORT=5000
-JWT_SECRET=replace-this-with-a-long-random-secret
-```
-
-Install dependencies:
-
-```bash
 npm install
-```
-
-Start the backend:
-
-```bash
 npm start
 ```
 
-Expected address:
+On macOS or Linux use `cp` instead of `copy`. The defaults suit XAMPP. If your MySQL has a password, put it in `.env`. Open <http://localhost:5000> and you should see `ReliefSync Backend Running`.
 
-```text
-http://localhost:5000
-```
-
-Opening it in a browser should display:
-
-```text
-ReliefSync Backend Running
-```
-
----
-
-## 4. Start the Frontend
-
-Open another terminal in:
-
-```text
-frontend/
-```
-
-Install dependencies:
+**4. Start the website** in a second terminal, from the project folder
 
 ```bash
+cd frontend
 npm install
-```
-
-Start Vite:
-
-```bash
 npm run dev
 ```
 
-Open:
+Open <http://localhost:3000> and sign in with a demo account:
 
-```text
-http://localhost:3000
-```
+| Role | Email | Password |
+| :-- | :-- | :-- |
+| Admin | `admin@reliefsync.com` | `Admin@123` |
+| Shelter Manager | `manager@reliefsync.com` | `Manager@123` |
+| Relief Manager | `relief@reliefsync.com` | `Relief@123` |
+| Volunteer | `volunteer@reliefsync.com` | `Volunteer@123` |
+| Donor | `donor@reliefsync.com` | `Donor@123` |
 
-During development, Vite proxies `/api` requests to the backend on port `5000`.
+These passwords are public. Use them on your own computer only.
 
----
+<details>
+<summary><b>A five-minute tour</b></summary>
 
-# Demo Accounts
+<br>
 
-Click **Sign in** or open:
+1. As **Shelter Manager**, create a relief request with two items.
+2. As **Relief Manager**, approve it and dispatch part of it. It becomes *Partially delivered*.
+3. Dispatch the rest. It becomes *Delivered*, and the stock history shows both movements.
+4. As **Volunteer**, open your shelter's stock and report a low item.
+5. As **Shelter Manager**, acknowledge the report.
+6. As **Admin**, admit a family and look for the new row in the audit log.
 
-```text
-http://localhost:3000/login
-```
+</details>
 
-Use any of the following default accounts:
+<details>
+<summary><b>Other commands and common problems</b></summary>
 
-| Role | Email | Password | Workspace |
-| --- | --- | --- | --- |
-| **Admin** | `admin@reliefsync.com` | `Admin@123` | Command Center `/admin` |
-| **Shelter Manager** | `manager@reliefsync.com` | `Manager@123` | Shelter Operations `/shelter-manager` |
-| **Relief Manager** | `relief@reliefsync.com` | `Relief@123` | Relief Operations `/relief-manager` |
-| **Volunteer** | `volunteer@reliefsync.com` | `Volunteer@123` | Volunteer Hub `/volunteer` |
-| **Donor** | `donor@reliefsync.com` | `Donor@123` | Donor Hub `/donor` |
+<br>
 
-> These credentials are intended for local/demo use only. Change seeded passwords and `JWT_SECRET` before any real deployment.
+| Where | Command | What it does |
+| :-- | :-- | :-- |
+| `backend` | `npm run set-password -- <email> <password>` | Sets a new password for an account |
+| `frontend` | `npm run lint` | Checks the code style |
+| `frontend` | `npm run build` | Builds the site for production |
 
----
+| Problem | Try this |
+| :-- | :-- |
+| The website cannot reach the server | Check that the API is running on port 5000 |
+| `Unknown database 'reliefsync'` | Import `database/reliefsync.sql` first |
+| Errors about stock reports or account deletion | Import the two numbered files as well |
+| A demo login is refused | Import the database again, or use `set-password` |
+| Port 3000 or 5000 is in use | Close the other program, then start again |
 
-## Recommended Demo Flow
+</details>
 
-For a quick demonstration of how the modules connect:
+<img src="assets/dividers/screens.svg" width="100%" alt="">
 
-1. Sign in as **Shelter Manager** and create a relief request.
-2. Sign in as **Relief Manager** or **Admin** and approve it.
-3. Dispatch part of the requested quantity.
-4. Observe the request become **Partially Delivered**.
-5. Dispatch the remaining quantity and observe it become **Delivered**.
-6. Check Inventory to see stock deductions and transaction history.
-7. Sign in as **Volunteer**, open the assigned shelter and inspect families / assignments.
-8. Report a low-stock item.
-9. Sign in as **Shelter Manager** and acknowledge the Volunteer stock report.
-10. Create or assign a medical-support request and complete it.
-11. Open **Audit Logs** as Admin to review recorded activity.
+## Screenshots
 
----
+Taken from the running app with demo data. The figures on the landing page are samples and are labelled that way on the page.
 
-## Role Capability Matrix
+| | |
+| :-: | :-: |
+| <img src="assets/screenshots/landing.png" alt="Landing page with the headline The right help to the right shelter, in sync"><br>Landing page | <img src="assets/screenshots/request.png" alt="A relief request opened in a side panel, with requested items and approve and cancel buttons"><br>Reviewing a relief request |
+| <img src="assets/screenshots/dispatch.png" alt="Dispatch form listing outstanding items beside the stock available"><br>Dispatching supplies | <img src="assets/screenshots/medical.png" alt="Medical support page with cases, priorities and assigned teams"><br>Medical support |
 
-| Capability | Admin | Shelter Manager | Relief Manager | Volunteer | Donor |
-| --- | :---: | :---: | :---: | :---: | :---: |
-| System dashboard | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Manage users | ✓ | — | — | — | — |
-| Add shelters | ✓ | — | — | — | — |
-| Families | ✓ | ✓ | ✓ | View assigned shelter | — |
-| Admissions | ✓ | Own shelter | View | — | — |
-| Inventory | ✓ | Own shelter | ✓ | Read assigned shelter | — |
-| Low-stock reporting | — | Acknowledge | — | Report | — |
-| Relief requests | ✓ | Create for own shelter | Approve/manage | — | — |
-| Distributions | ✓ | Own shelter view | ✓ | — | — |
-| Donations | ✓ | Own shelter | ✓ | — | Create/view own |
-| Volunteer management | ✓ | — | ✓ | Own profile/tasks | — |
-| Medical support | ✓ | Create/view | Manage | Assigned support | — |
-| Add medical teams | ✓ | — | — | — | — |
-| Audit logs | ✓ | — | — | — | — |
+## Challenges and learning
 
----
+> [!NOTE]
+> Draft, written from the code. To be checked and put in the author's own words.
 
-## Security & Data Integrity
+**Two people, one sack of rice.** Two people can dispatch the last stock at the same second. The API locks the rows it is about to change (`SELECT … FOR UPDATE`) and does the whole dispatch in one transaction, so the second request sees the new balance and is refused. → [distributionItemController.js](backend/controllers/distributionItemController.js)
 
-ReliefSync includes several safeguards beyond UI-level restrictions:
+**A number stored in two places.** A shelter's occupancy is kept on the shelter for speed, and can also be counted from its active admissions. The two must never disagree, so admitting or discharging a family changes both in the same transaction. → [shelterAdmissionController.js](backend/controllers/shelterAdmissionController.js)
 
-- JWT-protected API routes
-- Server-side role authorization
-- bcrypt password hashing
-- Account-status validation
-- Role-based and shelter-based data filtering
-- Database transactions for critical multi-step operations
-- Duplicate active-admission prevention
-- Shelter-capacity checks before admission
-- Item-level relief fulfillment validation
-- Medical-team workload validation
-- Volunteer assignment validation
-- Safe account deletion / soft deletion to preserve historical foreign-key relationships
-- Audit logging for important operations
+**A token outlives a permission.** A login token stays valid for a day, but an account can be closed at any minute. The server reads the account again on every request, so access ends at once. → [authMiddleware.js](backend/middleware/authMiddleware.js)
 
----
+**Hiding a button is not security.** Each rule in the interface is repeated on the server, and shelter managers are limited to their own shelters in the SQL itself.
 
-## Useful Commands
+**Deleting a person without deleting history.** Past distributions and admissions still point at the people who made them. Closing an account removes personal details and keeps the row. → [accountDeletion.js](backend/utils/accountDeletion.js)
 
-| Folder | Command | Purpose |
-| --- | --- | --- |
-| `backend` | `npm start` | Start Express API |
-| `backend` | `npm run set-password -- <email> <password>` | Reset a user's password |
-| `frontend` | `npm run dev` | Start Vite development server |
-| `frontend` | `npm run build` | Create production build |
-| `frontend` | `npm run preview` | Preview production build |
-| `frontend` | `npm run lint` | Run ESLint |
+<img src="assets/dividers/roadmap.svg" width="100%" alt="">
 
----
+## Roadmap
 
-## Troubleshooting
+- [ ] Automated tests for the API and the main screens
+- [ ] Offline registration in the interface. The API and its queue exist, the screens do not.
+- [ ] Use the tables already designed for facilities, special needs and affected areas
+- [ ] Pages of results for long lists, loaded from the server
+- [ ] Limits on repeated sign-in attempts, and login tokens kept out of browser storage
+- [ ] A map of shelters, with the nearest free place
+- [ ] Email or SMS alerts for low stock and approvals
 
-| Problem | What to check |
-| --- | --- |
-| Frontend cannot reach the server | Confirm backend is running on port `5000` |
-| Database connection failed | Start MySQL and verify `backend/.env` |
-| `Unknown database 'reliefsync'` | Import `database/reliefsync.sql` |
-| Stock-report feature errors | Run `27_inventory_stock_reports.sql` |
-| Account-deletion feature errors | Run `29_account_deletion_requests.sql` |
-| `MODULE_NOT_FOUND` for a project utility | Confirm all backend folders/files were copied, including `backend/utils/` |
-| Default login fails | Re-import demo DB or reset password with the backend script |
-| Port `3000` / `5000` already in use | Close the conflicting process or change project configuration |
-| Session expired | Sign in again; JWT sessions are time-limited |
+ReliefSync is a university project with demo data. It needs a security review before it holds real people's information.
 
----
+## Author
 
-## API Areas
+**Md. Nafis Imtiaj Prattay**<br>
+Computer Science and Engineering · [@Prattay077](https://github.com/Prattay077)
 
-The backend exposes REST endpoints under `/api`, including:
+ReliefSync began as a Database Management Systems course project. The [course report](Documentation/README.md) lists everyone who submitted it.
 
-```text
-/api/auth
-/api/users
-/api/shelters
-/api/families
-/api/admissions
-/api/inventory
-/api/requests
-/api/request-items
-/api/distributions
-/api/distribution-items
-/api/donations
-/api/volunteers
-/api/medical
-/api/dashboard
-/api/audit-logs
-/api/disasters
-/api/sync
-```
-
----
-
-## Design Philosophy
-
-ReliefSync focuses on three ideas:
-
-**1. One operational source of truth**  
-Actions such as admissions, distributions and donations update the related records instead of living as isolated entries.
-
-**2. The right information for the right role**  
-Users see only the modules and operational data relevant to their responsibilities.
-
-**3. Traceable relief operations**  
-Critical actions are reflected through statuses, transaction history, notifications and audit logs.
-
----
-
-## Future Improvements
-
-Potential next steps include:
-
-- deployment with Docker / cloud hosting
-- email or SMS notifications
-- maps and geospatial shelter visualization
-- richer disaster-area analytics
-- file/image attachments for reports
-- offline synchronization for field teams
-- automated testing and CI/CD
-- advanced reporting dashboards
-
----
-
-## Disclaimer
-
-ReliefSync is an academic / demonstration disaster-relief management project. It should be security-reviewed, tested and hardened before use with real emergency-response or personally sensitive data.
-
----
-
-<p align="center">
-  <strong>ReliefSync</strong><br/>
-  Coordinating people, shelters and supplies when every action matters.
-</p>
+<sub>Interface and banner icons by <a href="https://lucide.dev">Lucide</a> (ISC). Banner lettering drawn from <a href="https://github.com/floriankarsten/space-grotesk">Space Grotesk</a> and <a href="https://rsms.me/inter/">Inter</a> (SIL Open Font License).</sub>
