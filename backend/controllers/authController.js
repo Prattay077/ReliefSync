@@ -1,7 +1,7 @@
 const db = require("../config/db");
 const bcrypt = require("bcrypt");
-const jwt = require("jsonwebtoken");
 const { closeAccount } = require("../utils/accountDeletion");
+const { signToken } = require("../utils/token");
 
 // Register user
 // Only volunteer and donor
@@ -31,6 +31,14 @@ const register = async (req, res) => {
             return res.status(400).json({ message: "Full name is required" });
         }
 
+        if (
+            normalizedName.length > 100 ||
+            normalizedEmail.length > 150 ||
+            (normalizedPhone && normalizedPhone.length > 20)
+        ) {
+            return res.status(400).json({ message: "Name, email or phone is too long" });
+        }
+
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
         if (!emailRegex.test(normalizedEmail)) {
             return res.status(400).json({ message: "Invalid email format" });
@@ -51,7 +59,7 @@ const register = async (req, res) => {
 
         await connection.beginTransaction();
 
-        const hash = await bcrypt.hash(password, 10);
+        const hash = await bcrypt.hash(String(password), 10);
         const accountStatus = roleName === "VOLUNTEER" ? "INACTIVE" : "ACTIVE";
 
         const [result] = await connection.query(
@@ -75,6 +83,15 @@ const register = async (req, res) => {
             );
         }
 
+        // Without a profile here, admins could not pick a new donor in the donation form.
+        if (roleName === "DONOR") {
+            await connection.query(
+                `INSERT INTO donors (user_id, donor_code, donor_name, donor_type, phone, email)
+                 VALUES (?, ?, ?, 'INDIVIDUAL', ?, ?)`,
+                [user_id, `DNR-U${user_id}`, normalizedName, normalizedPhone, normalizedEmail]
+            );
+        }
+
         await connection.commit();
 
         return res.status(201).json({
@@ -92,8 +109,11 @@ const register = async (req, res) => {
         } catch (_) {
             /* no-op */
         }
+        if (error.code === "ER_DUP_ENTRY") {
+            return res.status(400).json({ message: "Email already exists" });
+        }
         console.error("Registration error:", error);
-        return res.status(500).json({ message: "User registration failed", error: error.message });
+        return res.status(500).json({ message: "User registration failed" });
     } finally {
         connection.release();
     }
@@ -108,7 +128,7 @@ const login = async (req, res) => {
             return res.status(400).json({ message: "Email and password required" });
         }
 
-        const normalizedEmail = email.toLowerCase().trim();
+        const normalizedEmail = String(email).toLowerCase().trim();
 
         const [result] = await db.query(
             `SELECT user_id, role_id, full_name, email, password_hash, status 
@@ -122,6 +142,13 @@ const login = async (req, res) => {
 
         const user = result[0];
 
+        const isMatch = await bcrypt.compare(String(password), user.password_hash);
+
+        if (!isMatch) {
+            return res.status(401).json({ message: "Invalid email or password" });
+        }
+
+        // Checked after the password, so strangers cannot learn the state of an account.
         if (user.status !== "ACTIVE") {
             return res.status(403).json({
                 message:
@@ -131,15 +158,7 @@ const login = async (req, res) => {
             });
         }
 
-        const isMatch = await bcrypt.compare(password, user.password_hash);
-
-        if (!isMatch) {
-            return res.status(401).json({ message: "Invalid email or password" });
-        }
-
-        const token = jwt.sign({ user_id: user.user_id, role_id: user.role_id }, process.env.JWT_SECRET, {
-            expiresIn: "1d"
-        });
+        const token = signToken(user);
 
         res.json({
             message: "Login successful",
@@ -153,7 +172,7 @@ const login = async (req, res) => {
         });
     } catch (error) {
         console.error("Login error:", error);
-        res.status(500).json({ message: "Login failed", error: error.message });
+        res.status(500).json({ message: "Login failed" });
     }
 };
 
@@ -177,7 +196,7 @@ const getProfile = async (req, res) => {
         return res.json({ user: rows[0] });
     } catch (error) {
         console.error("Get profile error:", error);
-        return res.status(500).json({ message: "Could not load profile", error: error.message });
+        return res.status(500).json({ message: "Could not load profile" });
     }
 };
 
@@ -196,6 +215,14 @@ const updateProfile = async (req, res) => {
 
         if (!name || !normalizedEmail) {
             return res.status(400).json({ message: "Name and email are required" });
+        }
+
+        if (
+            name.length > 100 ||
+            normalizedEmail.length > 150 ||
+            (normalizedPhone && normalizedPhone.length > 20)
+        ) {
+            return res.status(400).json({ message: "Name, email or phone is too long" });
         }
 
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -264,8 +291,11 @@ const updateProfile = async (req, res) => {
         } catch (_) {
             /* no-op */
         }
+        if (error.code === "ER_DUP_ENTRY") {
+            return res.status(400).json({ message: "Email already exists" });
+        }
         console.error("Update profile error:", error);
-        return res.status(500).json({ message: "Could not update profile", error: error.message });
+        return res.status(500).json({ message: "Could not update profile" });
     } finally {
         connection.release();
     }
@@ -297,18 +327,22 @@ const changePassword = async (req, res) => {
             return res.status(404).json({ message: "User not found" });
         }
 
-        const matches = await bcrypt.compare(current_password, rows[0].password_hash);
+        const matches = await bcrypt.compare(String(current_password), rows[0].password_hash);
         if (!matches) {
             return res.status(400).json({ message: "Current password is incorrect" });
         }
 
-        const password_hash = await bcrypt.hash(new_password, 10);
+        const password_hash = await bcrypt.hash(String(new_password), 10);
         await db.query(`UPDATE users SET password_hash = ? WHERE user_id = ?`, [password_hash, user_id]);
 
-        return res.json({ message: "Password changed successfully" });
+        // Every older token stops working now, so this session needs a new one.
+        return res.json({
+            message: "Password changed successfully",
+            token: signToken({ user_id, role_id: req.user.role_id, password_hash })
+        });
     } catch (error) {
         console.error("Change password error:", error);
-        return res.status(500).json({ message: "Could not change password", error: error.message });
+        return res.status(500).json({ message: "Could not change password" });
     }
 };
 
@@ -319,7 +353,7 @@ const requestAccountDeletion = async (req, res) => {
 
     try {
         const user_id = Number(req.user.user_id);
-        const { current_password, reason } = req.body || {};
+        const { current_password, reason } = req.body;
 
         if (!current_password) {
             return res.status(400).json({ message: "Current password is required" });
@@ -336,7 +370,7 @@ const requestAccountDeletion = async (req, res) => {
         }
 
         const user = rows[0];
-        const passwordOk = await bcrypt.compare(current_password, user.password_hash);
+        const passwordOk = await bcrypt.compare(String(current_password), user.password_hash);
         if (!passwordOk) {
             return res.status(400).json({ message: "Current password is incorrect" });
         }
@@ -349,7 +383,7 @@ const requestAccountDeletion = async (req, res) => {
             await connection.query(
                 `INSERT INTO audit_logs (user_id, action_type, entity_type, entity_id, description)
                  VALUES (?, 'DELETE', 'USER', ?, ?)`,
-                [user_id, user_id, `Donor account ${user.email} deleted by account owner`]
+                [user_id, user_id, `Donor account of user #${user_id} deleted by account owner`]
             );
             await connection.commit();
             return res.json({
@@ -357,6 +391,18 @@ const requestAccountDeletion = async (req, res) => {
                 deleted: true,
                 approval_required: false
             });
+        }
+
+        // Only an active administrator can review this request or restore the account.
+        if (Number(user.role_id) === 1) {
+            const [admins] = await connection.query(
+                `SELECT user_id FROM users
+                 WHERE role_id = 1 AND status = 'ACTIVE' AND deleted_at IS NULL FOR UPDATE`
+            );
+            if (!admins.some((admin) => Number(admin.user_id) !== user_id)) {
+                await connection.rollback();
+                return res.status(409).json({ message: "Add another administrator before leaving" });
+            }
         }
 
         const [pending] = await connection.query(
@@ -386,7 +432,11 @@ const requestAccountDeletion = async (req, res) => {
         await connection.query(
             `INSERT INTO audit_logs (user_id, action_type, entity_type, entity_id, description)
              VALUES (?, 'DELETE_REQUEST', 'USER', ?, ?)`,
-            [user_id, user_id, `Account deletion requested by ${user.email}; awaiting administrator approval`]
+            [
+                user_id,
+                user_id,
+                `Account deletion requested by user #${user_id}; awaiting administrator approval`
+            ]
         );
 
         await connection.commit();
@@ -404,7 +454,7 @@ const requestAccountDeletion = async (req, res) => {
             /* no-op */
         }
         console.error("Account deletion request error:", error);
-        return res.status(500).json({ message: "Could not process account deletion", error: error.message });
+        return res.status(500).json({ message: "Could not process account deletion" });
     } finally {
         connection.release();
     }
