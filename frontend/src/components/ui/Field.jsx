@@ -2,7 +2,15 @@ import { forwardRef, useId } from 'react';
 import { CircleAlert } from 'lucide-react';
 import { cx } from '../../utils/helpers';
 
-/** Label + control + hint/error wrapper. Children receive the generated id via `id` prop. */
+const messageId = (id) => `${id}-message`;
+
+/** Props that link a control to the hint or error Field renders below it. */
+const describe = (id, hint, error) => ({
+  'aria-describedby': error || hint ? messageId(id) : undefined,
+  'aria-invalid': error ? true : undefined,
+});
+
+/** Label + control + hint/error wrapper. `htmlFor` is the id of the control. */
 export function Field({ label, required, hint, error, className, htmlFor, aside, children }) {
   return (
     <div className={cx('field', error && 'field--error', className)}>
@@ -17,12 +25,16 @@ export function Field({ label, required, hint, error, className, htmlFor, aside,
       )}
       {children}
       {error ? (
-        <span className="field__error" role="alert">
+        <span className="field__error" id={htmlFor && messageId(htmlFor)} role="alert">
           <CircleAlert aria-hidden="true" />
           {error}
         </span>
       ) : (
-        hint && <span className="field__hint">{hint}</span>
+        hint && (
+          <span className="field__hint" id={htmlFor && messageId(htmlFor)}>
+            {hint}
+          </span>
+        )
       )}
     </div>
   );
@@ -52,7 +64,7 @@ export const Input = forwardRef(function Input(
             size === 'lg' && 'input--lg',
             className
           )}
-          aria-invalid={error ? true : undefined}
+          {...describe(inputId, hint, error)}
           required={required}
           {...rest}
         />
@@ -74,7 +86,7 @@ export const Select = forwardRef(function Select(
         ref={ref}
         id={selectId}
         className={cx('select', className)}
-        aria-invalid={error ? true : undefined}
+        {...describe(selectId, hint, error)}
         required={required}
         {...rest}
       >
@@ -102,7 +114,7 @@ export const Textarea = forwardRef(function Textarea(
         ref={ref}
         id={areaId}
         className={cx('textarea', className)}
-        aria-invalid={error ? true : undefined}
+        {...describe(areaId, hint, error)}
         {...rest}
       />
     </Field>
