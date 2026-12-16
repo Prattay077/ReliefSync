@@ -1,4 +1,5 @@
 const db = require("../config/db");
+const { syncVolunteerAvailability } = require("../utils/volunteerAvailability");
 
 // Get all volunteers
 const getAllVolunteers = async (req, res) => {
@@ -10,7 +11,8 @@ const getAllVolunteers = async (req, res) => {
         `);
         res.json(result);
     } catch (err) {
-        return res.status(500).json({ message: "Database error", error: err.message });
+        console.error(err);
+        return res.status(500).json({ message: "Database error" });
     }
 };
 
@@ -24,7 +26,8 @@ const getAvailableVolunteers = async (req, res) => {
         `);
         res.json(result);
     } catch (err) {
-        return res.status(500).json({ message: "Database error", error: err.message });
+        console.error(err);
+        return res.status(500).json({ message: "Database error" });
     }
 };
 
@@ -116,7 +119,7 @@ const getMyVolunteerProfile = async (req, res) => {
         res.json({ volunteer, skills, assignments });
     } catch (err) {
         console.error(err);
-        return res.status(500).json({ message: "Database error", error: err.message });
+        return res.status(500).json({ message: "Database error" });
     }
 };
 
@@ -233,12 +236,13 @@ const getMyShelterPeople = async (req, res) => {
             }))
         });
     } catch (err) {
-        return res.status(500).json({ message: "Database error", error: err.message });
+        console.error(err);
+        return res.status(500).json({ message: "Database error" });
     }
 };
 
 // Complete my active assignment
-// Marks the task completed and makes the volunteer available when no active task remains.
+// Marks the task completed and makes the volunteer available when no other work is open.
 const completeMyAssignment = async (req, res) => {
     const connection = await db.getConnection();
 
@@ -289,20 +293,7 @@ const completeMyAssignment = async (req, res) => {
             [assignment_id]
         );
 
-        const [active] = await connection.query(
-            `SELECT assignment_id
-             FROM assignments
-             WHERE volunteer_id = ? AND status = 'ACTIVE'
-             LIMIT 1`,
-            [volunteer_id]
-        );
-
-        if (!active.length) {
-            await connection.query(
-                `UPDATE volunteers SET availability = 'AVAILABLE' WHERE volunteer_id = ?`,
-                [volunteer_id]
-            );
-        }
+        await syncVolunteerAvailability(connection, volunteer_id);
 
         await connection.commit();
         return res.json({ message: "Assignment marked as completed" });
@@ -312,7 +303,8 @@ const completeMyAssignment = async (req, res) => {
         } catch (_) {
             /* no-op */
         }
-        return res.status(500).json({ message: "Database error", error: err.message });
+        console.error(err);
+        return res.status(500).json({ message: "Database error" });
     } finally {
         connection.release();
     }
@@ -321,14 +313,20 @@ const completeMyAssignment = async (req, res) => {
 // Add volunteer
 const createVolunteer = async (req, res) => {
     try {
-        const { volunteer_code, volunteer_name, phone, email } = req.body;
+        const { phone, email } = req.body;
+        const volunteer_code = String(req.body.volunteer_code || "").trim();
+        const volunteer_name = String(req.body.volunteer_name || "").trim();
+
+        if (!volunteer_code || !volunteer_name) {
+            return res.status(400).json({ message: "Volunteer code and name are required" });
+        }
 
         const [result] = await db.query(
             `
                 INSERT INTO volunteers (volunteer_code, volunteer_name, phone, email)
                 VALUES (?, ?, ?, ?)
             `,
-            [volunteer_code, volunteer_name, phone, email]
+            [volunteer_code, volunteer_name, phone || null, email || null]
         );
 
         res.json({
@@ -336,38 +334,116 @@ const createVolunteer = async (req, res) => {
             volunteer_id: result.insertId
         });
     } catch (err) {
-        return res.status(500).json({ message: "Database error", error: err.message });
+        if (err.code === "ER_DUP_ENTRY") {
+            return res.status(409).json({ message: "This volunteer code is already in use" });
+        }
+        console.error(err);
+        return res.status(500).json({ message: "Database error" });
     }
 };
 
 // Update volunteer
+// Fields that are not sent keep their current value.
 const updateVolunteer = async (req, res) => {
-    try {
-        const { id } = req.params;
-        const { volunteer_name, phone, email, availability } = req.body;
+    const volunteer_id = Number(req.params.id);
+    const { volunteer_name, phone, email, availability } = req.body;
 
-        await db.query(
+    if (!volunteer_id) {
+        return res.status(400).json({ message: "Valid volunteer id is required" });
+    }
+    if (volunteer_name !== undefined && !String(volunteer_name || "").trim()) {
+        return res.status(400).json({ message: "Volunteer name cannot be empty" });
+    }
+    if (availability !== undefined && !["AVAILABLE", "BUSY", "INACTIVE"].includes(availability)) {
+        return res.status(400).json({ message: "Invalid availability status" });
+    }
+
+    const connection = await db.getConnection();
+
+    try {
+        await connection.beginTransaction();
+
+        const [rows] = await connection.query(
+            `SELECT volunteer_name, phone, email, availability
+             FROM volunteers
+             WHERE volunteer_id = ?
+             FOR UPDATE`,
+            [volunteer_id]
+        );
+        if (!rows.length) {
+            await connection.rollback();
+            return res.status(404).json({ message: "Volunteer not found" });
+        }
+
+        const current = rows[0];
+        await connection.query(
             `
                 UPDATE volunteers
                 SET volunteer_name = ?, phone = ?, email = ?, availability = ?
                 WHERE volunteer_id = ?
             `,
-            [volunteer_name, phone, email, availability, id]
+            [
+                volunteer_name === undefined ? current.volunteer_name : String(volunteer_name).trim(),
+                phone === undefined ? current.phone : phone || null,
+                email === undefined ? current.email : email || null,
+                availability ?? current.availability,
+                volunteer_id
+            ]
         );
 
+        // AVAILABLE and BUSY follow from the open work; only INACTIVE is a manual choice
+        if (availability && availability !== "INACTIVE") {
+            await syncVolunteerAvailability(connection, volunteer_id);
+        }
+
+        await connection.commit();
         res.json({ message: "Volunteer updated successfully" });
     } catch (err) {
-        return res.status(500).json({ message: "Database error", error: err.message });
+        await connection.rollback().catch(() => {});
+        console.error(err);
+        return res.status(500).json({ message: "Database error" });
+    } finally {
+        connection.release();
     }
 };
 
 // Delete volunteer
+// Only a volunteer without any work history can be removed.
 const deleteVolunteer = async (req, res) => {
     try {
-        const { id } = req.params;
-        await db.query(`DELETE FROM volunteers WHERE volunteer_id = ?`, [id]);
+        const volunteer_id = Number(req.params.id);
+
+        if (!volunteer_id) {
+            return res.status(400).json({ message: "Valid volunteer id is required" });
+        }
+
+        const [existing] = await db.query(`SELECT volunteer_id FROM volunteers WHERE volunteer_id = ?`, [
+            volunteer_id
+        ]);
+        if (!existing.length) {
+            return res.status(404).json({ message: "Volunteer not found" });
+        }
+
+        const [deleted] = await db.query(
+            `DELETE FROM volunteers
+             WHERE volunteer_id = ?
+               AND NOT EXISTS (
+                   SELECT 1 FROM assignments a WHERE a.volunteer_id = volunteers.volunteer_id
+               )
+               AND NOT EXISTS (
+                   SELECT 1 FROM medical_assignments ma WHERE ma.volunteer_id = volunteers.volunteer_id
+               )`,
+            [volunteer_id]
+        );
+        if (deleted.affectedRows === 0) {
+            return res.status(409).json({
+                message: "This volunteer has assignments or medical cases on record and cannot be deleted"
+            });
+        }
+
         res.json({ message: "Volunteer deleted successfully" });
     } catch (err) {
+        console.error(err);
         return res.status(500).json({ message: "Database error" });
     }
 };
@@ -375,19 +451,11 @@ const deleteVolunteer = async (req, res) => {
 // Add skill to volunteer
 const addVolunteerSkill = async (req, res) => {
     try {
-        const { volunteer_id, skill_id } = req.body;
+        const volunteer_id = Number(req.body.volunteer_id);
+        const skill_id = Number(req.body.skill_id);
 
-        const [existing] = await db.query(
-            `
-                SELECT *
-                FROM volunteer_skills
-                WHERE volunteer_id = ? AND skill_id = ?
-            `,
-            [volunteer_id, skill_id]
-        );
-
-        if (existing.length > 0) {
-            return res.status(400).json({ message: "Skill already assigned" });
+        if (!volunteer_id || !skill_id) {
+            return res.status(400).json({ message: "Volunteer and skill are required" });
         }
 
         await db.query(`INSERT INTO volunteer_skills (volunteer_id, skill_id) VALUES (?, ?)`, [
@@ -400,14 +468,23 @@ const addVolunteerSkill = async (req, res) => {
         if (err.code === "ER_DUP_ENTRY") {
             return res.status(400).json({ message: "Skill already assigned" });
         }
-        return res.status(500).json({ message: "Database error", error: err.message });
+        if (err.code === "ER_NO_REFERENCED_ROW_2") {
+            return res.status(404).json({ message: "Volunteer or skill not found" });
+        }
+        console.error(err);
+        return res.status(500).json({ message: "Database error" });
     }
 };
 
 // Remove volunteer skill
 const removeVolunteerSkill = async (req, res) => {
     try {
-        const { volunteer_id, skill_id } = req.body;
+        const volunteer_id = Number(req.body.volunteer_id);
+        const skill_id = Number(req.body.skill_id);
+
+        if (!volunteer_id || !skill_id) {
+            return res.status(400).json({ message: "Volunteer and skill are required" });
+        }
 
         await db.query(`DELETE FROM volunteer_skills WHERE volunteer_id = ? AND skill_id = ?`, [
             volunteer_id,
@@ -416,6 +493,7 @@ const removeVolunteerSkill = async (req, res) => {
 
         res.json({ message: "Skill removed successfully" });
     } catch (err) {
+        console.error(err);
         return res.status(500).json({ message: "Database error" });
     }
 };
@@ -444,7 +522,8 @@ const getVolunteerDirectory = async (req, res) => {
         `);
         res.json(result);
     } catch (err) {
-        return res.status(500).json({ message: "Database error", error: err.message });
+        console.error(err);
+        return res.status(500).json({ message: "Database error" });
     }
 };
 
@@ -462,7 +541,7 @@ const approveVolunteer = async (req, res) => {
         await connection.beginTransaction();
 
         const [rows] = await connection.query(
-            `SELECT volunteer_id, user_id, availability
+            `SELECT volunteer_id, user_id
              FROM volunteers
              WHERE volunteer_id = ?
              FOR UPDATE`,
@@ -491,11 +570,34 @@ const approveVolunteer = async (req, res) => {
             return res.status(400).json({ message: "Linked volunteer account not found" });
         }
 
-        await connection.query(`UPDATE users SET status = 'ACTIVE' WHERE user_id = ?`, [volunteer.user_id]);
+        if (users[0].status === "ACTIVE") {
+            await connection.rollback();
+            return res.status(400).json({ message: "This volunteer is already approved" });
+        }
 
-        await connection.query(`UPDATE volunteers SET availability = 'AVAILABLE' WHERE volunteer_id = ?`, [
-            volunteer_id
-        ]);
+        const [pendingDeletion] = await connection.query(
+            `SELECT request_id
+             FROM account_deletion_requests
+             WHERE user_id = ? AND status = 'PENDING'
+             LIMIT 1`,
+            [volunteer.user_id]
+        );
+        if (pendingDeletion.length) {
+            await connection.rollback();
+            return res.status(409).json({
+                message:
+                    "This user has a pending account deletion request. Approve or reject that request first."
+            });
+        }
+
+        await connection.query(`UPDATE users SET status = 'ACTIVE' WHERE user_id = ?`, [volunteer.user_id]);
+        await syncVolunteerAvailability(connection, volunteer_id);
+
+        await connection.query(
+            `INSERT INTO audit_logs (user_id, action_type, entity_type, entity_id, description)
+             VALUES (?, 'UPDATE', 'USER', ?, ?)`,
+            [req.user.user_id, volunteer.user_id, `Volunteer account user #${volunteer.user_id} approved`]
+        );
 
         await connection.commit();
 
@@ -506,7 +608,8 @@ const approveVolunteer = async (req, res) => {
         } catch (_) {
             /* no-op */
         }
-        return res.status(500).json({ message: "Database error", error: err.message });
+        console.error(err);
+        return res.status(500).json({ message: "Database error" });
     } finally {
         connection.release();
     }
@@ -517,10 +620,12 @@ const assignVolunteer = async (req, res) => {
     const connection = await db.getConnection();
     try {
         const volunteer_id = Number(req.params.id);
-        const { shelter_id, task_title, task_description } = req.body;
+        const { shelter_id } = req.body;
+        const task_title = String(req.body.task_title || "").trim();
+        const task_description = String(req.body.task_description || "").trim() || null;
         const assigned_by = req.user.user_id;
 
-        if (!volunteer_id || !shelter_id || !task_title?.trim()) {
+        if (!volunteer_id || !shelter_id || !task_title) {
             return res.status(400).json({ message: "Volunteer, shelter and task title are required" });
         }
 
@@ -567,7 +672,7 @@ const assignVolunteer = async (req, res) => {
         const [result] = await connection.query(
             `INSERT INTO assignments (volunteer_id, shelter_id, task_title, task_description, assigned_by)
              VALUES (?, ?, ?, ?, ?)`,
-            [volunteer_id, shelter_id, task_title.trim(), task_description?.trim() || null, assigned_by]
+            [volunteer_id, shelter_id, task_title, task_description, assigned_by]
         );
 
         await connection.query(`UPDATE volunteers SET availability = 'BUSY' WHERE volunteer_id = ?`, [
@@ -578,7 +683,8 @@ const assignVolunteer = async (req, res) => {
         res.status(201).json({ message: "Volunteer assigned successfully", assignment_id: result.insertId });
     } catch (err) {
         await connection.rollback();
-        return res.status(500).json({ message: "Database error", error: err.message });
+        console.error(err);
+        return res.status(500).json({ message: "Database error" });
     } finally {
         connection.release();
     }
@@ -594,7 +700,8 @@ const getSkillCatalog = async (req, res) => {
         `);
         res.json(skills);
     } catch (err) {
-        return res.status(500).json({ message: "Database error", error: err.message });
+        console.error(err);
+        return res.status(500).json({ message: "Database error" });
     }
 };
 
@@ -658,11 +765,13 @@ const updateMySkills = async (req, res) => {
         res.json({ message: "Skills updated successfully", skills });
     } catch (err) {
         await connection.rollback();
-        return res.status(500).json({ message: "Database error", error: err.message });
+        console.error(err);
+        return res.status(500).json({ message: "Database error" });
     } finally {
         connection.release();
     }
 };
+
 module.exports = {
     getAllVolunteers,
     getVolunteerDirectory,

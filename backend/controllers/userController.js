@@ -1,6 +1,7 @@
 const db = require("../config/db");
 const bcrypt = require("bcrypt");
 const { closeAccount } = require("../utils/accountDeletion");
+const { syncVolunteerByUser } = require("../utils/volunteerAvailability");
 
 const ROLE_MAP = { ADMIN: 1, SHELTER_MANAGER: 2, RELIEF_MANAGER: 3, VOLUNTEER: 4, DONOR: 5 };
 
@@ -22,7 +23,8 @@ const listUsers = async (req, res) => {
         );
         res.json(rows);
     } catch (err) {
-        res.status(500).json({ message: "Could not load users", error: err.message });
+        console.error(err);
+        res.status(500).json({ message: "Could not load users" });
     }
 };
 
@@ -38,6 +40,7 @@ const createUser = async (req, res) => {
         const normalizedEmail = String(email || "")
             .toLowerCase()
             .trim();
+        const normalizedPhone = phone ? String(phone).trim() : null;
         const shelter_id = req.body.shelter_id ? Number(req.body.shelter_id) : null;
 
         if (!name || !normalizedEmail || !password || !role_id)
@@ -46,6 +49,12 @@ const createUser = async (req, res) => {
             return res.status(400).json({ message: "Password must be at least 6 characters" });
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail))
             return res.status(400).json({ message: "Invalid email format" });
+        if (
+            name.length > 100 ||
+            normalizedEmail.length > 150 ||
+            (normalizedPhone && normalizedPhone.length > 20)
+        )
+            return res.status(400).json({ message: "Name, email or phone is too long" });
 
         if (role_id === 2) {
             if (!shelter_id)
@@ -64,10 +73,10 @@ const createUser = async (req, res) => {
         if (existing.length) return res.status(400).json({ message: "Email already exists" });
 
         await connection.beginTransaction();
-        const hash = await bcrypt.hash(password, 10);
+        const hash = await bcrypt.hash(String(password), 10);
         const [result] = await connection.query(
             `INSERT INTO users (role_id, full_name, email, password_hash, phone, status) VALUES (?, ?, ?, ?, ?, 'ACTIVE')`,
-            [role_id, name, normalizedEmail, hash, phone || null]
+            [role_id, name, normalizedEmail, hash, normalizedPhone]
         );
         const user_id = result.insertId;
 
@@ -80,13 +89,13 @@ const createUser = async (req, res) => {
         if (role_id === 4) {
             await connection.query(
                 `INSERT INTO volunteers (user_id, volunteer_code, volunteer_name, phone, email, availability) VALUES (?, ?, ?, ?, ?, 'AVAILABLE')`,
-                [user_id, `VOL-U${user_id}`, name, phone || null, normalizedEmail]
+                [user_id, `VOL-U${user_id}`, name, normalizedPhone, normalizedEmail]
             );
         }
         if (role_id === 5) {
             await connection.query(
                 `INSERT INTO donors (user_id, donor_code, donor_name, donor_type, phone, email) VALUES (?, ?, ?, 'INDIVIDUAL', ?, ?)`,
-                [user_id, `DNR-U${user_id}`, name, phone || null, normalizedEmail]
+                [user_id, `DNR-U${user_id}`, name, normalizedPhone, normalizedEmail]
             );
         }
 
@@ -95,7 +104,7 @@ const createUser = async (req, res) => {
             [
                 req.user.user_id,
                 user_id,
-                `Account created for ${normalizedEmail} as ${roleName}${shelter_id && role_id === 2 ? ` (shelter ID ${shelter_id})` : ""}`
+                `Account created for user #${user_id} as ${roleName}${shelter_id && role_id === 2 ? ` (shelter ID ${shelter_id})` : ""}`
             ]
         );
 
@@ -107,7 +116,11 @@ const createUser = async (req, res) => {
         } catch (_) {
             /* no-op */
         }
-        res.status(500).json({ message: "Could not create user", error: err.message });
+        if (err.code === "ER_DUP_ENTRY") {
+            return res.status(400).json({ message: "Email already exists" });
+        }
+        console.error(err);
+        res.status(500).json({ message: "Could not create user" });
     } finally {
         connection.release();
     }
@@ -131,7 +144,7 @@ const updateUserStatus = async (req, res) => {
         await connection.beginTransaction();
 
         const [users] = await connection.query(
-            "SELECT user_id, role_id, email FROM users WHERE user_id = ? FOR UPDATE",
+            "SELECT user_id, role_id FROM users WHERE user_id = ? AND deleted_at IS NULL FOR UPDATE",
             [target]
         );
         if (users.length === 0) {
@@ -157,25 +170,12 @@ const updateUserStatus = async (req, res) => {
 
         // Keep the volunteer profile in step with the account
         if (users[0].role_id === 4) {
-            if (status === "INACTIVE") {
-                await connection.query(`UPDATE volunteers SET availability = 'INACTIVE' WHERE user_id = ?`, [
-                    target
-                ]);
-            } else {
-                await connection.query(
-                    `UPDATE volunteers v
-           SET v.availability = IF(EXISTS (
-               SELECT 1 FROM assignments a WHERE a.volunteer_id = v.volunteer_id AND a.status = 'ACTIVE'
-           ), 'BUSY', 'AVAILABLE')
-           WHERE v.user_id = ?`,
-                    [target]
-                );
-            }
+            await syncVolunteerByUser(connection, target);
         }
 
         await connection.query(
             `INSERT INTO audit_logs (user_id, action_type, entity_type, entity_id, description) VALUES (?, 'UPDATE', 'USER', ?, ?)`,
-            [req.user.user_id, target, `Account ${users[0].email} set to ${status}`]
+            [req.user.user_id, target, `Account of user #${target} set to ${status}`]
         );
 
         await connection.commit();
@@ -190,7 +190,8 @@ const updateUserStatus = async (req, res) => {
         } catch (_) {
             /* no-op */
         }
-        res.status(500).json({ message: "Could not update user", error: err.message });
+        console.error(err);
+        res.status(500).json({ message: "Could not update user" });
     } finally {
         connection.release();
     }
@@ -210,7 +211,7 @@ const assignManagerShelter = async (req, res) => {
         await connection.beginTransaction();
 
         const [users] = await connection.query(
-            "SELECT user_id, role_id FROM users WHERE user_id = ? FOR UPDATE",
+            "SELECT user_id, role_id FROM users WHERE user_id = ? AND deleted_at IS NULL FOR UPDATE",
             [target]
         );
         if (users.length === 0 || users[0].role_id !== 2) {
@@ -245,7 +246,8 @@ const assignManagerShelter = async (req, res) => {
         } catch (_) {
             /* no-op */
         }
-        res.status(500).json({ message: "Could not assign shelter", error: err.message });
+        console.error(err);
+        res.status(500).json({ message: "Could not assign shelter" });
     } finally {
         connection.release();
     }
@@ -264,7 +266,8 @@ const listDeletionRequests = async (req, res) => {
         );
         res.json(rows);
     } catch (err) {
-        res.status(500).json({ message: "Could not load deletion requests", error: err.message });
+        console.error(err);
+        res.status(500).json({ message: "Could not load deletion requests" });
     }
 };
 
@@ -282,7 +285,7 @@ const resolveDeletionRequest = async (req, res) => {
         await connection.beginTransaction();
 
         const [requests] = await connection.query(
-            `SELECT adr.*, u.email, u.role_id, u.deleted_at
+            `SELECT adr.*, u.role_id
        FROM account_deletion_requests adr
        JOIN users u ON u.user_id = adr.user_id
        WHERE adr.request_id = ? FOR UPDATE`,
@@ -316,15 +319,7 @@ const resolveDeletionRequest = async (req, res) => {
             );
 
             if (Number(request.role_id) === 4) {
-                await connection.query(
-                    `UPDATE volunteers v
-           SET v.availability = IF(EXISTS (
-               SELECT 1 FROM assignments a
-               WHERE a.volunteer_id = v.volunteer_id AND a.status = 'ACTIVE'
-           ), 'BUSY', 'AVAILABLE')
-           WHERE v.user_id = ?`,
-                    [request.user_id]
-                );
+                await syncVolunteerByUser(connection, request.user_id);
             }
         }
 
@@ -343,8 +338,8 @@ const resolveDeletionRequest = async (req, res) => {
                 decision === "APPROVED" ? "DELETE" : "UPDATE",
                 request.user_id,
                 decision === "APPROVED"
-                    ? `Account deletion approved for ${request.email}`
-                    : `Account deletion rejected for ${request.email}; account restored`
+                    ? `Account deletion approved for user #${request.user_id}`
+                    : `Account deletion rejected for user #${request.user_id}; account restored`
             ]
         );
 
@@ -363,9 +358,11 @@ const resolveDeletionRequest = async (req, res) => {
         } catch (_) {
             /* no-op */
         }
-        res.status(err.statusCode || 500).json({
-            message: err.message || "Could not review deletion request"
-        });
+        if (err.statusCode) {
+            return res.status(err.statusCode).json({ message: err.message });
+        }
+        console.error(err);
+        res.status(500).json({ message: "Could not review deletion request" });
     } finally {
         connection.release();
     }

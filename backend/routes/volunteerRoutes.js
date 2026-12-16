@@ -42,13 +42,14 @@ router.post("/:id/assign", verifyToken, checkRole(1, 3), assignVolunteer);
 
 router.post("/", verifyToken, checkRole(1, 3), createVolunteer);
 
+router.post("/skill", verifyToken, checkRole(1, 3), addVolunteerSkill);
+
+// Must stay above DELETE /:id, which would otherwise match "skill" as an id
+router.delete("/skill", verifyToken, checkRole(1, 3), removeVolunteerSkill);
+
 router.put("/:id", verifyToken, checkRole(1, 3), updateVolunteer);
 
 router.delete("/:id", verifyToken, checkRole(1, 3), deleteVolunteer);
-
-router.post("/skill", verifyToken, checkRole(1, 3), addVolunteerSkill);
-
-router.delete("/skill", verifyToken, checkRole(1, 3), removeVolunteerSkill);
 
 router.get("/available", verifyToken, checkRole(1, 3), getAvailableVolunteers);
 
