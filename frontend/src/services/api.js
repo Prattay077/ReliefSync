@@ -1,10 +1,7 @@
 import apiClient from './apiClient';
 import { asArray } from '../utils/helpers';
 
-/**
- * Typed wrappers around every REST endpoint the backend exposes.
- * Paths, verbs and payloads match ReliefSync-main/03-backend/routes exactly.
- */
+/** One function per REST endpoint. Paths, verbs and payloads follow backend/routes. */
 
 const get = async (url, params) => (await apiClient.get(url, { params })).data;
 const post = async (url, body) => (await apiClient.post(url, body)).data;
@@ -36,6 +33,8 @@ export const familiesService = {
 export const sheltersService = {
   /** GET /shelters (public) */
   list: async () => asArray(await get('/shelters')),
+  /** POST /shelters { shelter_name, shelter_type, district, upazila, address, total_capacity } (admin only) */
+  create: (data) => post('/shelters', data),
   /** GET /shelters/mine (shelter manager only) */
   mine: async () => asArray(await get('/shelters/mine')),
   /** GET /shelters/available */
@@ -68,6 +67,12 @@ export const inventoryService = {
   addNewItem: (data) => post('/inventory/add-new-item', data),
   /** PUT /inventory/reduce { shelter_id, item_id, quantity } */
   reduce: (data) => put('/inventory/reduce', data),
+  /** GET /inventory/stock-reports/mine (shelter manager only) */
+  stockReports: async () => asArray(await get('/inventory/stock-reports/mine')),
+  /** POST /inventory/:id/report-low-stock (volunteer only) */
+  reportLowStock: (id) => post(`/inventory/${id}/report-low-stock`, {}),
+  /** PUT /inventory/stock-reports/:id/acknowledge (shelter manager only) */
+  acknowledgeReport: (id) => put(`/inventory/stock-reports/${id}/acknowledge`, {}),
 };
 
 export const lookupService = {
@@ -82,7 +87,7 @@ export const lookupService = {
 export const requestsService = {
   /** GET /requests (roles 1,2,3) */
   list: async () => asArray(await get('/requests')),
-  /** POST /requests { shelter_id, priority, notes } (roles 1,2) */
+  /** POST /requests { shelter_id, priority, notes, items: [{ item_id, requested_qty }] } (roles 1,2) */
   create: (data) => post('/requests', data),
   /** PUT /requests/status { request_id, status: APPROVED|CANCELLED } (roles 1,3) */
   updateStatus: (requestId, status) => put('/requests/status', { request_id: requestId, status }),
@@ -95,7 +100,7 @@ export const requestsService = {
 export const distributionService = {
   /** GET /distributions (roles 1,2,3) */
   list: async () => asArray(await get('/distributions')),
-  /** POST /distributions { request_id, notes } (roles 1,3; request must be APPROVED) */
+  /** POST /distributions { request_id, notes, items: [{ request_item_id, item_id, quantity }] } (roles 1,3; request must be approved) */
   create: (data) => post('/distributions', data),
   /** POST /distribution-items { distribution_id, request_item_id, item_id, quantity } (roles 1,3) */
   addItem: (data) => post('/distribution-items', data),
@@ -143,6 +148,8 @@ export const medicalService = {
   requests: async () => asArray(await get('/medical/requests')),
   /** GET /medical/teams (roles 1,3) */
   teams: async () => asArray(await get('/medical/teams')),
+  /** POST /medical/teams { name, role, phone, location, availability } (admin only) */
+  createTeam: (data) => post('/medical/teams', data),
   /** POST /medical/request { family_id, problem_description, priority } (roles 1,2,3) */
   create: (data) => post('/medical/request', data),
   /** POST /medical/assign { medical_request_id, medical_team_id?, volunteer_id? } (roles 1,3) */
