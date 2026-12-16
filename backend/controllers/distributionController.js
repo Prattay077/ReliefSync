@@ -1,4 +1,6 @@
 const db = require("../config/db");
+const { referenceCode } = require("../utils/referenceCode");
+const { DistributionError, applyDistributionItem } = require("./distributionItemController");
 
 // Get all distributions
 const getAllDistributions = async (req, res) => {
@@ -50,39 +52,56 @@ const getAllDistributions = async (req, res) => {
         res.json(result);
     } catch (err) {
         console.error(err);
-        return res.status(500).json({ message: "Database error", error: err.message });
+        return res.status(500).json({ message: "Database error" });
     }
 };
 
 // Create distribution
+// With items[], the header and every item are saved in one transaction, so a failed item leaves
+// nothing behind. Without items, only the header is created and items follow through
+// POST /distribution-items.
 const createDistribution = async (req, res) => {
+    const { request_id, notes, items } = req.body;
+    const distributed_by = req.user.user_id;
+
+    if (!request_id) {
+        return res.status(400).json({ message: "Request id is required" });
+    }
+    if (items !== undefined && (!Array.isArray(items) || items.length === 0)) {
+        return res.status(400).json({ message: "Add at least one item to dispatch" });
+    }
+
+    let connection;
+
     try {
-        const { request_id, notes } = req.body;
-        const distributed_by = req.user.user_id;
+        connection = await db.getConnection();
+        await connection.beginTransaction();
 
-        if (!request_id) {
-            return res.status(400).json({ message: "Request id is required" });
-        }
-
-        // Check request exists and status
-        const [result] = await db.query(
-            `SELECT request_id, status FROM relief_requests WHERE request_id = ?`,
+        const [requests] = await connection.query(
+            `SELECT status FROM relief_requests WHERE request_id = ? FOR UPDATE`,
             [request_id]
         );
-
-        if (result.length === 0) {
+        if (requests.length === 0) {
+            await connection.rollback();
             return res.status(404).json({ message: "Request not found" });
         }
-
-        if (result[0].status !== "APPROVED" && result[0].status !== "PARTIALLY_DELIVERED") {
-            return res
-                .status(400)
-                .json({ message: "Only approved or partially delivered requests can be distributed" });
+        if (requests[0].status !== "APPROVED" && requests[0].status !== "PARTIALLY_DELIVERED") {
+            throw new DistributionError("Only approved or partially delivered requests can be distributed");
         }
 
-        const distribution_code = "DIST-" + Date.now();
+        const [[outstanding]] = await connection.query(
+            `SELECT COUNT(*) AS line_count
+             FROM relief_request_items
+             WHERE request_id = ? AND fulfilled_qty < requested_qty`,
+            [request_id]
+        );
+        if (Number(outstanding.line_count) === 0) {
+            throw new DistributionError("This request has no outstanding items to distribute");
+        }
 
-        const [insertResult] = await db.query(
+        const distribution_code = referenceCode("DIST");
+
+        const [insertResult] = await connection.query(
             `
                 INSERT INTO distributions
                 (distribution_code, request_id, status, distributed_by, notes)
@@ -90,15 +109,33 @@ const createDistribution = async (req, res) => {
             `,
             [distribution_code, request_id, "PENDING", distributed_by, notes || null]
         );
+        const distribution_id = insertResult.insertId;
 
+        // Two requests can draw on the same shelter stock, so stock rows are always locked in item order
+        const ordered = [...(items || [])].sort((a, b) => Number(a?.item_id) - Number(b?.item_id));
+        let status;
+        for (const item of ordered) {
+            status = await applyDistributionItem(connection, { ...item, distribution_id }, distributed_by);
+        }
+
+        await connection.commit();
+
+        // status is the new request status; it is left out when no items were sent
         res.status(201).json({
             message: "Distribution created successfully",
-            distribution_id: insertResult.insertId,
-            distribution_code
+            distribution_id,
+            distribution_code,
+            status
         });
     } catch (err) {
+        if (connection) await connection.rollback().catch(() => {});
+        if (err instanceof DistributionError) {
+            return res.status(400).json({ message: err.message });
+        }
         console.error(err);
         return res.status(500).json({ message: "Database error" });
+    } finally {
+        if (connection) connection.release();
     }
 };
 
