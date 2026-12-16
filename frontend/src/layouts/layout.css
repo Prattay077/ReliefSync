@@ -163,7 +163,7 @@
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--text-4);
+  color: var(--text-3);
 }
 
 .sidebar__section-rule {
@@ -783,7 +783,7 @@
 }
 
 .palette__search input::placeholder {
-  color: var(--text-4);
+  color: var(--text-3);
 }
 
 .palette__list {
@@ -798,7 +798,7 @@
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--text-4);
+  color: var(--text-3);
 }
 
 .palette__item {
@@ -848,7 +848,7 @@
 
 .palette__item-hint {
   font-size: var(--text-xs);
-  color: var(--text-4);
+  color: var(--text-3);
 }
 
 .palette__enter {
@@ -887,7 +887,7 @@
 .palette__brand {
   margin-left: auto;
   font-family: var(--font-mono);
-  color: var(--text-4);
+  color: var(--text-3);
 }
 
 /* ---------- Responsive ---------- */
