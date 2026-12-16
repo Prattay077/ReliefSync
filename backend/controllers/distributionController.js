@@ -1,10 +1,6 @@
 const db = require("../config/db");
 
-
-// =================================
-// GET ALL DISTRIBUTIONS
-// =================================
-
+// Get all distributions
 const getAllDistributions = async (req, res) => {
     try {
         const user_id = req.user.user_id;
@@ -58,11 +54,7 @@ const getAllDistributions = async (req, res) => {
     }
 };
 
-
-// =================================
-// CREATE DISTRIBUTION
-// =================================
-
+// Create distribution
 const createDistribution = async (req, res) => {
     try {
         const { request_id, notes } = req.body;
@@ -83,7 +75,9 @@ const createDistribution = async (req, res) => {
         }
 
         if (result[0].status !== "APPROVED" && result[0].status !== "PARTIALLY_DELIVERED") {
-            return res.status(400).json({ message: "Only approved or partially delivered requests can be distributed" });
+            return res
+                .status(400)
+                .json({ message: "Only approved or partially delivered requests can be distributed" });
         }
 
         const distribution_code = "DIST-" + Date.now();
@@ -102,13 +96,11 @@ const createDistribution = async (req, res) => {
             distribution_id: insertResult.insertId,
             distribution_code
         });
-
     } catch (err) {
         console.error(err);
         return res.status(500).json({ message: "Database error" });
     }
 };
-
 
 module.exports = {
     getAllDistributions,

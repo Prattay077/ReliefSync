@@ -8,9 +8,7 @@ if (!process.env.JWT_SECRET) {
     console.warn("JWT_SECRET is not set - using an insecure development default. Copy .env.example to .env.");
 }
 
-
 const db = require("./config/db");
-
 
 // Routes
 const shelterRoutes = require("./routes/shelterRoutes");
@@ -32,24 +30,16 @@ const dashboardRoutes = require("./routes/dashboardRoutes");
 const auditLogRoutes = require("./routes/auditLogRoutes");
 const lookupRoutes = require("./routes/lookupRoutes");
 
-
 const app = express();
-
 
 app.use(cors());
 
 app.use(express.json());
 
-
-
 // Test
-app.get("/", (req,res)=>{
-
-     res.send("ReliefSync Backend Running");
-
+app.get("/", (req, res) => {
+    res.send("ReliefSync Backend Running");
 });
-
-
 
 // API Routes
 
@@ -59,14 +49,14 @@ app.use("/api/inventory", inventoryRoutes);
 app.use("/api/disasters", disasterRoutes);
 app.use("/api/requests", reliefRequestRoutes);
 app.use("/api/distributions", distributionRoutes);
-app.use("/api/distribution-items",distributionItemRoutes);
+app.use("/api/distribution-items", distributionItemRoutes);
 app.use("/api/sync", syncRoutes);
 app.use("/api/medical", medicalRoutes);
 app.use("/api/volunteers", volunteerRoutes);
-app.use( "/api/request-items", reliefRequestItemRoutes);
+app.use("/api/request-items", reliefRequestItemRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
-app.use("/api/admissions",shelterAdmissionRoutes);
+app.use("/api/admissions", shelterAdmissionRoutes);
 app.use("/api/donations", donationRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/audit-logs", auditLogRoutes);
@@ -74,9 +64,6 @@ app.use("/api", lookupRoutes);
 
 const PORT = process.env.PORT || 5000;
 
-
-app.listen(PORT,()=>{
-
+app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);
-
 });

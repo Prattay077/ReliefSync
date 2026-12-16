@@ -25,10 +25,10 @@ async function main() {
     }
 
     const hash = await bcrypt.hash(password, 10);
-    const [result] = await db.query(
-        "UPDATE users SET password_hash = ?, status = 'ACTIVE' WHERE email = ?",
-        [hash, email.toLowerCase().trim()]
-    );
+    const [result] = await db.query("UPDATE users SET password_hash = ?, status = 'ACTIVE' WHERE email = ?", [
+        hash,
+        email.toLowerCase().trim()
+    ]);
 
     if (result.affectedRows === 0) {
         console.log(`No user found with email ${email}`);

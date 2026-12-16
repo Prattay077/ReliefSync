@@ -11,13 +11,9 @@ const {
     requestAccountDeletion
 } = require("../controllers/authController");
 
-const {
-    verifyToken
-} = require("../middleware/authMiddleware");
+const { verifyToken } = require("../middleware/authMiddleware");
 
-const {
-    checkRole
-} = require("../middleware/roleMiddleware");
+const { checkRole } = require("../middleware/roleMiddleware");
 
 router.post("/register", register);
 router.post("/login", login);
@@ -28,19 +24,12 @@ router.put("/profile", verifyToken, updateProfile);
 router.put("/password", verifyToken, changePassword);
 router.post("/delete-account", verifyToken, requestAccountDeletion);
 
-// =================================
-// ADMIN ONLY TEST ROUTE
-// =================================
-router.get(
-    "/admin-test",
-    verifyToken,
-    checkRole(1),
-    (req, res) => {
-        res.json({
-            message: "Welcome Admin",
-            user: req.user
-        });
-    }
-);
+// Admin only test route
+router.get("/admin-test", verifyToken, checkRole(1), (req, res) => {
+    res.json({
+        message: "Welcome Admin",
+        user: req.user
+    });
+});
 
 module.exports = router;

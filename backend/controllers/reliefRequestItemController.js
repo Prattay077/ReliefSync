@@ -1,10 +1,6 @@
 const db = require("../config/db");
 
-
-// =================================
-// ADD REQUEST ITEM
-// =================================
-
+// Add request item
 const addRequestItem = async (req, res) => {
     try {
         const { request_id, item_id, requested_qty } = req.body;
@@ -17,11 +13,10 @@ const addRequestItem = async (req, res) => {
             return res.status(400).json({ message: "Quantity must be greater than zero" });
         }
 
-        // CHECK REQUEST STATUS
-        const [statusRows] = await db.query(
-            `SELECT status FROM relief_requests WHERE request_id = ?`,
-            [request_id]
-        );
+        // Check request status
+        const [statusRows] = await db.query(`SELECT status FROM relief_requests WHERE request_id = ?`, [
+            request_id
+        ]);
 
         if (statusRows.length === 0) {
             return res.status(404).json({ message: "Request not found" });
@@ -59,18 +54,13 @@ const addRequestItem = async (req, res) => {
             message: "Request item added successfully",
             request_item_id: result.insertId
         });
-
     } catch (err) {
         console.error(err);
         return res.status(500).json({ message: "Database error" });
     }
 };
 
-
-// =================================
-// GET REQUEST ITEMS
-// =================================
-
+// Get request items
 const getRequestItems = async (req, res) => {
     try {
         const { request_id } = req.params;
@@ -94,18 +84,13 @@ const getRequestItems = async (req, res) => {
         );
 
         res.json(result);
-
     } catch (err) {
         console.error(err);
         return res.status(500).json({ message: "Database error" });
     }
 };
 
-
-// =================================
-// UPDATE FULFILLED QUANTITY
-// =================================
-
+// Update fulfilled quantity
 const updateFulfilledQty = async (req, res) => {
     try {
         const { request_id, item_id, fulfilled_qty } = req.body;
@@ -141,13 +126,11 @@ const updateFulfilledQty = async (req, res) => {
         );
 
         res.json({ message: "Fulfilled quantity updated" });
-
     } catch (err) {
         console.error(err);
         return res.status(500).json({ message: "Database error" });
     }
 };
-
 
 module.exports = {
     addRequestItem,

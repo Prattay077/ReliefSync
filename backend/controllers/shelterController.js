@@ -1,31 +1,27 @@
 const db = require("../config/db");
 
-
-// =================================
-// CREATE SHELTER (ADMIN ONLY)
-// =================================
-
+// Create shelter (admin only)
 const createShelter = async (req, res) => {
     const connection = await db.getConnection();
 
     try {
-        const shelter_name = String(req.body.shelter_name || '').trim();
-        const shelter_type = String(req.body.shelter_type || 'COLLECTIVE').toUpperCase();
-        const district = String(req.body.district || '').trim();
-        const upazila = String(req.body.upazila || '').trim() || null;
-        const address = String(req.body.address || '').trim() || null;
+        const shelter_name = String(req.body.shelter_name || "").trim();
+        const shelter_type = String(req.body.shelter_type || "COLLECTIVE").toUpperCase();
+        const district = String(req.body.district || "").trim();
+        const upazila = String(req.body.upazila || "").trim() || null;
+        const address = String(req.body.address || "").trim() || null;
         const total_capacity = Number(req.body.total_capacity);
 
-        const allowedTypes = ['COLLECTIVE', 'TEMPORARY', 'TRANSITIONAL', 'OTHER'];
+        const allowedTypes = ["COLLECTIVE", "TEMPORARY", "TRANSITIONAL", "OTHER"];
 
         if (!shelter_name || !district || !Number.isInteger(total_capacity) || total_capacity < 1) {
             return res.status(400).json({
-                message: 'Shelter name, district and a valid capacity are required'
+                message: "Shelter name, district and a valid capacity are required"
             });
         }
 
         if (!allowedTypes.includes(shelter_type)) {
-            return res.status(400).json({ message: 'Invalid shelter type' });
+            return res.status(400).json({ message: "Invalid shelter type" });
         }
 
         await connection.beginTransaction();
@@ -41,24 +37,25 @@ const createShelter = async (req, res) => {
 
         let nextNumber = 1;
         if (lastRows.length) {
-            const numericPart = Number(String(lastRows[0].shelter_code || '').replace(/\D/g, ''));
-            nextNumber = Number.isFinite(numericPart) && numericPart > 0
-                ? numericPart + 1
-                : Number(lastRows[0].shelter_id) + 1;
+            const numericPart = Number(String(lastRows[0].shelter_code || "").replace(/\D/g, ""));
+            nextNumber =
+                Number.isFinite(numericPart) && numericPart > 0
+                    ? numericPart + 1
+                    : Number(lastRows[0].shelter_id) + 1;
         }
 
-        let shelter_code = `SH-${String(nextNumber).padStart(3, '0')}`;
+        let shelter_code = `SH-${String(nextNumber).padStart(3, "0")}`;
 
         // In case historical codes do not follow the SH-### pattern, keep advancing
         // until an unused code is found.
         while (true) {
             const [existing] = await connection.query(
-                'SELECT shelter_id FROM shelters WHERE shelter_code = ? LIMIT 1',
+                "SELECT shelter_id FROM shelters WHERE shelter_code = ? LIMIT 1",
                 [shelter_code]
             );
             if (!existing.length) break;
             nextNumber += 1;
-            shelter_code = `SH-${String(nextNumber).padStart(3, '0')}`;
+            shelter_code = `SH-${String(nextNumber).padStart(3, "0")}`;
         }
 
         const [result] = await connection.query(
@@ -92,19 +89,22 @@ const createShelter = async (req, res) => {
         await connection.commit();
 
         return res.status(201).json({
-            message: 'Shelter added successfully',
+            message: "Shelter added successfully",
             shelter_id: result.insertId,
             shelter_code
         });
     } catch (err) {
-        try { await connection.rollback(); } catch (_) { /* no-op */ }
+        try {
+            await connection.rollback();
+        } catch (_) {
+            /* no-op */
+        }
         console.error(err);
-        return res.status(500).json({ message: 'Could not create shelter', error: err.message });
+        return res.status(500).json({ message: "Could not create shelter", error: err.message });
     } finally {
         connection.release();
     }
 };
-
 
 const getAllShelters = async (req, res) => {
     try {
@@ -125,11 +125,7 @@ const getAllShelters = async (req, res) => {
     }
 };
 
-
-// =================================
-// GET SHELTERS ASSIGNED TO CURRENT SHELTER MANAGER
-// =================================
-
+// Get shelters assigned to current shelter manager
 const getMyShelters = async (req, res) => {
     try {
         const user_id = req.user.user_id;
@@ -152,7 +148,6 @@ const getMyShelters = async (req, res) => {
     }
 };
 
-
 const getAvailableShelters = async (req, res) => {
     try {
         const sql = `
@@ -174,7 +169,6 @@ const getAvailableShelters = async (req, res) => {
         return res.status(500).json({ message: "Database error", error: err.message });
     }
 };
-
 
 const recommendShelter = async (req, res) => {
     try {
@@ -204,7 +198,6 @@ const recommendShelter = async (req, res) => {
     }
 };
 
-
 const getShelterCapacity = async (req, res) => {
     try {
         const { id } = req.params;
@@ -233,12 +226,8 @@ const getShelterCapacity = async (req, res) => {
     }
 };
 
-
-// =================================
-// ADMITTED FAMILIES (WITH MEMBERS) OF ONE SHELTER
+// Admitted families (with members) of one shelter
 // Admin and relief manager: any shelter. Shelter manager: only their own.
-// =================================
-
 const getShelterFamilies = async (req, res) => {
     try {
         const shelter_id = Number(req.params.id);
@@ -309,7 +298,6 @@ const getShelterFamilies = async (req, res) => {
         return res.status(500).json({ message: "Database error", error: err.message });
     }
 };
-
 
 module.exports = {
     createShelter,

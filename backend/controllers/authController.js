@@ -3,12 +3,8 @@ const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const { closeAccount } = require("../utils/accountDeletion");
 
-
-// =================================
-// REGISTER USER
-// ONLY VOLUNTEER AND DONOR
-// =================================
-
+// Register user
+// Only volunteer and donor
 const register = async (req, res) => {
     const connection = await db.getConnection();
 
@@ -82,16 +78,20 @@ const register = async (req, res) => {
         await connection.commit();
 
         return res.status(201).json({
-            message: roleName === "VOLUNTEER"
-                ? "Registration submitted. An administrator must approve your volunteer account before you can sign in."
-                : "User registered successfully",
+            message:
+                roleName === "VOLUNTEER"
+                    ? "Registration submitted. An administrator must approve your volunteer account before you can sign in."
+                    : "User registered successfully",
             user_id,
             role: roleName,
             approval_required: roleName === "VOLUNTEER"
         });
-
     } catch (error) {
-        try { await connection.rollback(); } catch (_) { /* no-op */ }
+        try {
+            await connection.rollback();
+        } catch (_) {
+            /* no-op */
+        }
         console.error("Registration error:", error);
         return res.status(500).json({ message: "User registration failed", error: error.message });
     } finally {
@@ -99,11 +99,7 @@ const register = async (req, res) => {
     }
 };
 
-
-// =================================
-// LOGIN USER
-// =================================
-
+// Login user
 const login = async (req, res) => {
     try {
         const { email, password } = req.body;
@@ -128,9 +124,10 @@ const login = async (req, res) => {
 
         if (user.status !== "ACTIVE") {
             return res.status(403).json({
-                message: user.role_id === 4
-                    ? "Your volunteer account is waiting for administrator approval"
-                    : "Account is inactive"
+                message:
+                    user.role_id === 4
+                        ? "Your volunteer account is waiting for administrator approval"
+                        : "Account is inactive"
             });
         }
 
@@ -140,11 +137,9 @@ const login = async (req, res) => {
             return res.status(401).json({ message: "Invalid email or password" });
         }
 
-        const token = jwt.sign(
-            { user_id: user.user_id, role_id: user.role_id },
-            process.env.JWT_SECRET,
-            { expiresIn: "1d" }
-        );
+        const token = jwt.sign({ user_id: user.user_id, role_id: user.role_id }, process.env.JWT_SECRET, {
+            expiresIn: "1d"
+        });
 
         res.json({
             message: "Login successful",
@@ -156,18 +151,13 @@ const login = async (req, res) => {
                 role_id: user.role_id
             }
         });
-
     } catch (error) {
         console.error("Login error:", error);
         res.status(500).json({ message: "Login failed", error: error.message });
     }
 };
 
-
-// =================================
-// GET OWN PROFILE
-// =================================
-
+// Get own profile
 const getProfile = async (req, res) => {
     try {
         const [rows] = await db.query(
@@ -191,11 +181,7 @@ const getProfile = async (req, res) => {
     }
 };
 
-
-// =================================
-// UPDATE OWN PROFILE
-// =================================
-
+// Update own profile
 const updateProfile = async (req, res) => {
     const connection = await db.getConnection();
 
@@ -203,7 +189,9 @@ const updateProfile = async (req, res) => {
         const user_id = req.user.user_id;
         const { full_name, email, phone } = req.body;
         const name = String(full_name || "").trim();
-        const normalizedEmail = String(email || "").toLowerCase().trim();
+        const normalizedEmail = String(email || "")
+            .toLowerCase()
+            .trim();
         const normalizedPhone = phone ? String(phone).trim() : null;
 
         if (!name || !normalizedEmail) {
@@ -271,7 +259,11 @@ const updateProfile = async (req, res) => {
             user: rows[0]
         });
     } catch (error) {
-        try { await connection.rollback(); } catch (_) { /* no-op */ }
+        try {
+            await connection.rollback();
+        } catch (_) {
+            /* no-op */
+        }
         console.error("Update profile error:", error);
         return res.status(500).json({ message: "Could not update profile", error: error.message });
     } finally {
@@ -279,11 +271,7 @@ const updateProfile = async (req, res) => {
     }
 };
 
-
-// =================================
-// CHANGE OWN PASSWORD
-// =================================
-
+// Change own password
 const changePassword = async (req, res) => {
     try {
         const user_id = req.user.user_id;
@@ -298,13 +286,12 @@ const changePassword = async (req, res) => {
         }
 
         if (current_password === new_password) {
-            return res.status(400).json({ message: "New password must be different from the current password" });
+            return res
+                .status(400)
+                .json({ message: "New password must be different from the current password" });
         }
 
-        const [rows] = await db.query(
-            `SELECT password_hash FROM users WHERE user_id = ? LIMIT 1`,
-            [user_id]
-        );
+        const [rows] = await db.query(`SELECT password_hash FROM users WHERE user_id = ? LIMIT 1`, [user_id]);
 
         if (rows.length === 0) {
             return res.status(404).json({ message: "User not found" });
@@ -316,10 +303,7 @@ const changePassword = async (req, res) => {
         }
 
         const password_hash = await bcrypt.hash(new_password, 10);
-        await db.query(
-            `UPDATE users SET password_hash = ? WHERE user_id = ?`,
-            [password_hash, user_id]
-        );
+        await db.query(`UPDATE users SET password_hash = ? WHERE user_id = ?`, [password_hash, user_id]);
 
         return res.json({ message: "Password changed successfully" });
     } catch (error) {
@@ -328,12 +312,8 @@ const changePassword = async (req, res) => {
     }
 };
 
-
-// =================================
-// DELETE / LEAVE OWN ACCOUNT
+// Delete / leave own account
 // DONOR: immediate closure. Other roles: admin approval required.
-// =================================
-
 const requestAccountDeletion = async (req, res) => {
     const connection = await db.getConnection();
 
@@ -398,7 +378,9 @@ const requestAccountDeletion = async (req, res) => {
         // Requesting to leave immediately suspends access while an admin reviews it.
         await connection.query(`UPDATE users SET status = 'INACTIVE' WHERE user_id = ?`, [user_id]);
         if (Number(user.role_id) === 4) {
-            await connection.query(`UPDATE volunteers SET availability = 'INACTIVE' WHERE user_id = ?`, [user_id]);
+            await connection.query(`UPDATE volunteers SET availability = 'INACTIVE' WHERE user_id = ?`, [
+                user_id
+            ]);
         }
 
         await connection.query(
@@ -409,20 +391,24 @@ const requestAccountDeletion = async (req, res) => {
 
         await connection.commit();
         return res.json({
-            message: "Deletion request sent to administrators. Your access is paused until the request is reviewed.",
+            message:
+                "Deletion request sent to administrators. Your access is paused until the request is reviewed.",
             request_id: requestResult.insertId,
             deleted: false,
             approval_required: true
         });
     } catch (error) {
-        try { await connection.rollback(); } catch (_) { /* no-op */ }
+        try {
+            await connection.rollback();
+        } catch (_) {
+            /* no-op */
+        }
         console.error("Account deletion request error:", error);
         return res.status(500).json({ message: "Could not process account deletion", error: error.message });
     } finally {
         connection.release();
     }
 };
-
 
 module.exports = {
     register,

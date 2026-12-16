@@ -1,23 +1,13 @@
 const db = require("../config/db");
 
-
 // Business rule errors are reported to the client with status 400
 class DistributionError extends Error {}
 
-
-// =================================
-// ADD DISTRIBUTION ITEM
+// Add distribution item
 // (reduces shelter inventory, logs the transaction,
 //  updates fulfilled qty and request status — all in one transaction)
-// =================================
-
 const addDistributionItem = async (req, res) => {
-    const {
-        distribution_id,
-        request_item_id,
-        item_id,
-        quantity
-    } = req.body;
+    const { distribution_id, request_item_id, item_id, quantity } = req.body;
 
     const created_by = req.user.user_id;
 
@@ -35,7 +25,7 @@ const addDistributionItem = async (req, res) => {
         connection = await db.getConnection();
         await connection.beginTransaction();
 
-        // CHECK DISTRIBUTION
+        // Check distribution
         const [distribution] = await connection.query(
             `SELECT distribution_id FROM distributions WHERE distribution_id = ?`,
             [distribution_id]
@@ -44,7 +34,7 @@ const addDistributionItem = async (req, res) => {
             throw new DistributionError("Distribution not found");
         }
 
-        // CHECK REQUEST ITEM
+        // Check request item
         const [requestRows] = await connection.query(
             `
                 SELECT
@@ -76,7 +66,7 @@ const addDistributionItem = async (req, res) => {
             throw new DistributionError("Cannot exceed requested quantity");
         }
 
-        // CHECK DUPLICATE
+        // Check duplicate
         const [duplicate] = await connection.query(
             `
                 SELECT distribution_item_id
@@ -89,7 +79,7 @@ const addDistributionItem = async (req, res) => {
             throw new DistributionError("Item already distributed");
         }
 
-        // UPDATE INVENTORY
+        // Update inventory
         const [inventoryRows] = await connection.query(
             `
                 SELECT inventory_id, quantity
@@ -114,22 +104,31 @@ const addDistributionItem = async (req, res) => {
 
         const newBalance = currentStock - Number(quantity);
 
-        await connection.query(
-            `UPDATE shelter_inventory SET quantity = ? WHERE inventory_id = ?`,
-            [newBalance, inventory.inventory_id]
-        );
+        await connection.query(`UPDATE shelter_inventory SET quantity = ? WHERE inventory_id = ?`, [
+            newBalance,
+            inventory.inventory_id
+        ]);
 
-        // CREATE TRANSACTION
+        // Create transaction
         await connection.query(
             `
                 INSERT INTO inventory_transactions
                 (inventory_id, txn_type, quantity, balance_after, reference_type, reference_id, notes, created_by)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             `,
-            [inventory.inventory_id, "OUT", quantity, newBalance, "DISTRIBUTION", distribution_id, "Relief distribution", created_by]
+            [
+                inventory.inventory_id,
+                "OUT",
+                quantity,
+                newBalance,
+                "DISTRIBUTION",
+                distribution_id,
+                "Relief distribution",
+                created_by
+            ]
         );
 
-        // INSERT DISTRIBUTION ITEM
+        // Insert distribution item
         await connection.query(
             `
                 INSERT INTO distribution_items
@@ -139,7 +138,7 @@ const addDistributionItem = async (req, res) => {
             [distribution_id, request_item_id, item_id, quantity]
         );
 
-        // UPDATE FULFILLED
+        // Update fulfilled
         await connection.query(
             `
                 UPDATE relief_request_items
@@ -149,7 +148,7 @@ const addDistributionItem = async (req, res) => {
             [quantity, request_item_id]
         );
 
-        // UPDATE REQUEST STATUS
+        // Update request status
         // DELIVERED only when every item line is fully fulfilled, otherwise PARTIALLY_DELIVERED
         const [totals] = await connection.query(
             `
@@ -164,16 +163,19 @@ const addDistributionItem = async (req, res) => {
 
         let status = "PARTIALLY_DELIVERED";
 
-        if (Number(totals[0].total_lines) > 0 && Number(totals[0].complete_lines) >= Number(totals[0].total_lines)) {
+        if (
+            Number(totals[0].total_lines) > 0 &&
+            Number(totals[0].complete_lines) >= Number(totals[0].total_lines)
+        ) {
             status = "DELIVERED";
         }
 
-        await connection.query(
-            `UPDATE relief_requests SET status = ? WHERE request_id = ?`,
-            [status, requestData.request_id]
-        );
+        await connection.query(`UPDATE relief_requests SET status = ? WHERE request_id = ?`, [
+            status,
+            requestData.request_id
+        ]);
 
-        // MARK THIS DISTRIBUTION AS DISPATCHED
+        // Mark this distribution as dispatched
         await connection.query(
             `UPDATE distributions SET status = 'COMPLETED' WHERE distribution_id = ? AND status = 'PENDING'`,
             [distribution_id]
@@ -185,7 +187,6 @@ const addDistributionItem = async (req, res) => {
             message: "Distribution item added successfully",
             status
         });
-
     } catch (err) {
         if (connection) {
             await connection.rollback().catch(() => {});
@@ -198,7 +199,6 @@ const addDistributionItem = async (req, res) => {
         if (connection) connection.release();
     }
 };
-
 
 module.exports = {
     addDistributionItem

@@ -8,13 +8,8 @@ class AdmissionError extends Error {
     }
 }
 
-
-// =====================================
-// CREATE SHELTER ADMISSION
-// =====================================
-
+// Create shelter admission
 const createAdmission = async (req, res) => {
-
     const { family_id, shelter_id } = req.body;
     const admitted_member_count = Number(req.body.admitted_member_count);
     const user_id = req.user.user_id;
@@ -27,7 +22,6 @@ const createAdmission = async (req, res) => {
     let connection;
 
     try {
-
         // SHELTER MANAGER can only admit into shelters they manage
         if (role_id !== 1) {
             const [managed] = await db.query(
@@ -53,7 +47,7 @@ const createAdmission = async (req, res) => {
         }
         const shelter = shelterRows[0];
 
-        // FAMILY MUST EXIST
+        // Family must exist
         const [familyRows] = await connection.query(
             `SELECT family_id, status FROM families WHERE family_id = ? FOR UPDATE`,
             [family_id]
@@ -71,9 +65,12 @@ const createAdmission = async (req, res) => {
             throw new AdmissionError(400, "This family is already admitted to a shelter");
         }
 
-        // SHELTER MUST BE OPEN AND HAVE SPACE
+        // Shelter must be open and have space
         if (shelter.operational_status !== "OPEN") {
-            throw new AdmissionError(400, "Shelter is not accepting admissions (" + shelter.operational_status + ")");
+            throw new AdmissionError(
+                400,
+                "Shelter is not accepting admissions (" + shelter.operational_status + ")"
+            );
         }
         const free = Number(shelter.total_capacity) - Number(shelter.current_occupancy || 0);
         if (admitted_member_count > free) {
@@ -88,7 +85,7 @@ const createAdmission = async (req, res) => {
             [family_id, shelter_id, admitted_member_count, user_id]
         );
 
-        // UPDATE SHELTER OCCUPANCY + STATUS
+        // Update shelter occupancy + status
         const newOccupancy = Number(shelter.current_occupancy || 0) + admitted_member_count;
         const newStatus = newOccupancy >= Number(shelter.total_capacity) ? "FULL" : "OPEN";
         await connection.query(
@@ -96,11 +93,8 @@ const createAdmission = async (req, res) => {
             [newOccupancy, newStatus, shelter_id]
         );
 
-        // UPDATE FAMILY STATUS
-        await connection.query(
-            `UPDATE families SET status = 'SHELTERED' WHERE family_id = ?`,
-            [family_id]
-        );
+        // Update family status
+        await connection.query(`UPDATE families SET status = 'SHELTERED' WHERE family_id = ?`, [family_id]);
 
         await connection.commit();
 
@@ -108,9 +102,7 @@ const createAdmission = async (req, res) => {
             message: "Family admitted successfully",
             admission_id: result.insertId
         });
-
     } catch (err) {
-
         if (connection) {
             await connection.rollback().catch(() => {});
         }
@@ -121,17 +113,12 @@ const createAdmission = async (req, res) => {
 
         console.error(err);
         return res.status(500).json({ message: "Database error", error: err.message });
-
     } finally {
         if (connection) connection.release();
     }
 };
 
-
-// =====================================
-// DISCHARGE FAMILY FROM SHELTER
-// =====================================
-
+// Discharge family from shelter
 const dischargeAdmission = async (req, res) => {
     const admission_id = Number(req.params.id);
     const user_id = req.user.user_id;
@@ -257,7 +244,6 @@ const dischargeAdmission = async (req, res) => {
             shelter_id: admission.shelter_id,
             released_places: Number(admission.admitted_member_count || 0)
         });
-
     } catch (err) {
         if (connection) {
             await connection.rollback().catch(() => {});
@@ -269,16 +255,12 @@ const dischargeAdmission = async (req, res) => {
 
         console.error(err);
         return res.status(500).json({ message: "Database error", error: err.message });
-
     } finally {
         if (connection) connection.release();
     }
 };
 
-// =====================================
-// GET ALL ADMISSIONS
-// =====================================
-
+// Get all admissions
 const getAllAdmissions = async (req, res) => {
     try {
         const user_id = req.user.user_id;
@@ -320,13 +302,11 @@ const getAllAdmissions = async (req, res) => {
         const [result] = await db.query(sql, params);
 
         res.json(result);
-
     } catch (err) {
         console.error(err);
         return res.status(500).json({ message: "Database error" });
     }
 };
-
 
 module.exports = {
     createAdmission,

@@ -2,9 +2,7 @@ const express = require("express");
 
 const router = express.Router();
 
-
 const {
-
     getInventory,
 
     reduceInventory,
@@ -20,88 +18,39 @@ const {
     getMyStockReports,
 
     acknowledgeStockReport
-
 } = require("../controllers/inventoryController");
 
-const {
-    verifyToken
-} = require("../middleware/authMiddleware");
+const { verifyToken } = require("../middleware/authMiddleware");
 
-const {
-    checkRole
-} = require("../middleware/roleMiddleware");
+const { checkRole } = require("../middleware/roleMiddleware");
 
-// VIEW INVENTORY
-// ADMIN + SHELTER_MANAGER + RELIEF_MANAGER + VOLUNTEER
+// View inventory
+// Admin + shelter manager + relief manager + volunteer
+router.get("/", verifyToken, checkRole(1, 2, 3, 4), getInventory);
 
-router.get(
-    "/",
-    verifyToken,
-    checkRole(1,2,3,4),
-    getInventory
-);
+// Low stock view
+// Admin + shelter manager + relief manager
+router.get("/low-stock", verifyToken, checkRole(1, 2, 3), getLowStock);
 
-// LOW STOCK VIEW
-// ADMIN + SHELTER_MANAGER + RELIEF_MANAGER
+// Volunteer: report a low / empty item from their active shelter
+router.post("/:inventoryId/report-low-stock", verifyToken, checkRole(4), reportLowStock);
 
-router.get(
-    "/low-stock",
-    verifyToken,
-    checkRole(1,2,3),
-    getLowStock
-);
+// Shelter manager: view reports sent by volunteers for their shelter
+router.get("/stock-reports/mine", verifyToken, checkRole(2), getMyStockReports);
 
+// Shelter manager: acknowledge one report
+router.put("/stock-reports/:reportId/acknowledge", verifyToken, checkRole(2), acknowledgeStockReport);
 
+// Admin + shelter manager + relief manager
 
-// VOLUNTEER: REPORT A LOW / EMPTY ITEM FROM THEIR ACTIVE SHELTER
-router.post(
-    "/:inventoryId/report-low-stock",
-    verifyToken,
-    checkRole(4),
-    reportLowStock
-);
+// Add inventory
+router.post("/add", verifyToken, checkRole(1, 2, 3), addInventory);
 
-// SHELTER MANAGER: VIEW REPORTS SENT BY VOLUNTEERS FOR THEIR SHELTER
-router.get(
-    "/stock-reports/mine",
-    verifyToken,
-    checkRole(2),
-    getMyStockReports
-);
+// Create a brand new catalogue item and add its first stock line
+router.post("/add-new-item", verifyToken, checkRole(1, 2, 3), addNewInventoryItem);
 
-// SHELTER MANAGER: ACKNOWLEDGE ONE REPORT
-router.put(
-    "/stock-reports/:reportId/acknowledge",
-    verifyToken,
-    checkRole(2),
-    acknowledgeStockReport
-);
-
-// ADMIN + SHELTER_MANAGER + RELIEF_MANAGER
-
-// ADD INVENTORY
-router.post(
-    "/add",
-    verifyToken,
-    checkRole(1,2,3),
-    addInventory
-);
-
-// CREATE A BRAND NEW CATALOGUE ITEM AND ADD ITS FIRST STOCK LINE
-router.post(
-    "/add-new-item",
-    verifyToken,
-    checkRole(1,2,3),
-    addNewInventoryItem
-);
-
-// REDUCE INVENTORY
-// ADMIN + SHELTER_MANAGER + RELIEF_MANAGER
-router.put(
-    "/reduce",
-    verifyToken,
-    checkRole(1,2,3),
-    reduceInventory
-);
+// Reduce inventory
+// Admin + shelter manager + relief manager
+router.put("/reduce", verifyToken, checkRole(1, 2, 3), reduceInventory);
 
 module.exports = router;

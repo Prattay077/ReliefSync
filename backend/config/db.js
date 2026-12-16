@@ -1,10 +1,10 @@
 const mysql = require("mysql2/promise");
 
 const pool = mysql.createPool({
-    host: process.env.DB_HOST || 'localhost',
-    user: process.env.DB_USER || 'root',
-    password: process.env.DB_PASSWORD || '',
-    database: process.env.DB_NAME || 'reliefsync',
+    host: process.env.DB_HOST || "localhost",
+    user: process.env.DB_USER || "root",
+    password: process.env.DB_PASSWORD || "",
+    database: process.env.DB_NAME || "reliefsync",
     port: process.env.DB_PORT || 3306,
     waitForConnections: true,
     connectionLimit: 10,
@@ -15,11 +15,11 @@ const pool = mysql.createPool({
 
 // Test connection
 pool.getConnection()
-    .then(conn => {
+    .then((conn) => {
         console.log("Database connected successfully (pool)");
         conn.release();
     })
-    .catch(err => {
+    .catch((err) => {
         console.log("Database connection failed:", err.message);
     });
 

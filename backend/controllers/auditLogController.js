@@ -22,7 +22,6 @@ const getAuditLogs = async (req, res) => {
             total: logs.length,
             logs
         });
-
     } catch (error) {
         console.error("Audit log error:", error);
 
@@ -32,15 +31,9 @@ const getAuditLogs = async (req, res) => {
     }
 };
 
-
-// =================================
-// INVENTORY TRANSACTION LEDGER
-// =================================
-
+// Inventory transaction ledger
 const getInventoryTransactions = async (req, res) => {
-
     try {
-
         const [transactions] = await db.query(`
             SELECT
                 t.txn_id,
@@ -70,16 +63,12 @@ const getInventoryTransactions = async (req, res) => {
             total: transactions.length,
             transactions
         });
-
     } catch (error) {
-
         console.error("Inventory transactions error:", error);
         res.status(500).json({
             message: "Failed to load inventory transactions"
         });
-
     }
-
 };
 
 module.exports = {

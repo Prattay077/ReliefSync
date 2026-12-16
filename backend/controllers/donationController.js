@@ -1,6 +1,5 @@
 const db = require("../config/db");
 
-
 // Business rule errors carry their own HTTP status
 class DonationError extends Error {
     constructor(status, message) {
@@ -9,11 +8,7 @@ class DonationError extends Error {
     }
 }
 
-
-// =================================
-// GET ALL DONATIONS
-// =================================
-
+// Get all donations
 const getAllDonations = async (req, res) => {
     try {
         const user_id = req.user.user_id;
@@ -67,24 +62,18 @@ const getAllDonations = async (req, res) => {
     }
 };
 
-
-// =================================
-// RESOLVE DONOR PROFILE FOR A DONOR USER
+// Resolve donor profile for a donor user
 // A DONOR account submits on behalf of its own donor profile.
 // If the account has no profile yet, one is created from the user record.
-// =================================
-
 const resolveDonorForUser = async (connection, user_id) => {
-    const [linked] = await connection.query(
-        `SELECT donor_id FROM donors WHERE user_id = ? LIMIT 1`,
-        [user_id]
-    );
+    const [linked] = await connection.query(`SELECT donor_id FROM donors WHERE user_id = ? LIMIT 1`, [
+        user_id
+    ]);
     if (linked.length > 0) return linked[0].donor_id;
 
-    const [users] = await connection.query(
-        `SELECT full_name, email, phone FROM users WHERE user_id = ?`,
-        [user_id]
-    );
+    const [users] = await connection.query(`SELECT full_name, email, phone FROM users WHERE user_id = ?`, [
+        user_id
+    ]);
     if (users.length === 0) {
         throw new DonationError(404, "Donor account not found");
     }
@@ -99,23 +88,14 @@ const resolveDonorForUser = async (connection, user_id) => {
     return created.insertId;
 };
 
-
-// =================================
-// CREATE DONATION (DONOR SUBMIT)
-// =================================
-
+// Create donation (donor submit)
 const createDonation = async (req, res) => {
     const { shelter_id, items, notes } = req.body;
     let { donor_id } = req.body;
 
     const isDonorAccount = req.user.role_id === 5;
 
-    if (
-        (!donor_id && !isDonorAccount) ||
-        !shelter_id ||
-        !Array.isArray(items) ||
-        items.length === 0
-    ) {
+    if ((!donor_id && !isDonorAccount) || !shelter_id || !Array.isArray(items) || items.length === 0) {
         return res.status(400).json({ message: "Donor, shelter and items are required" });
     }
 
@@ -166,7 +146,6 @@ const createDonation = async (req, res) => {
             donation_id,
             status: "PENDING"
         });
-
     } catch (err) {
         if (connection) await connection.rollback().catch(() => {});
         if (err instanceof DonationError) {
@@ -179,12 +158,8 @@ const createDonation = async (req, res) => {
     }
 };
 
-
-// =================================
-// RECEIVE DONATION
+// Receive donation
 // (adds every donated item to the shelter inventory)
-// =================================
-
 const receiveDonation = async (req, res) => {
     const donation_id = req.params.id;
     const received_by = req.user.user_id;
@@ -194,10 +169,9 @@ const receiveDonation = async (req, res) => {
         connection = await db.getConnection();
         await connection.beginTransaction();
 
-        const [donationRows] = await connection.query(
-            `SELECT * FROM donations WHERE donation_id = ?`,
-            [donation_id]
-        );
+        const [donationRows] = await connection.query(`SELECT * FROM donations WHERE donation_id = ?`, [
+            donation_id
+        ]);
 
         if (donationRows.length === 0) {
             throw new DonationError(404, "Donation not found");
@@ -209,10 +183,9 @@ const receiveDonation = async (req, res) => {
             throw new DonationError(400, "Donation already processed");
         }
 
-        const [items] = await connection.query(
-            `SELECT * FROM donation_items WHERE donation_id = ?`,
-            [donation.donation_id]
-        );
+        const [items] = await connection.query(`SELECT * FROM donation_items WHERE donation_id = ?`, [
+            donation.donation_id
+        ]);
 
         for (const item of items) {
             const [inventoryRows] = await connection.query(
@@ -260,7 +233,6 @@ const receiveDonation = async (req, res) => {
         await connection.commit();
 
         res.json({ message: "Donation received successfully" });
-
     } catch (err) {
         if (connection) await connection.rollback().catch(() => {});
         if (err instanceof DonationError) {
@@ -272,7 +244,6 @@ const receiveDonation = async (req, res) => {
         if (connection) connection.release();
     }
 };
-
 
 module.exports = {
     getAllDonations,

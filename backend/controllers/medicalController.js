@@ -16,7 +16,6 @@ const handleError = (res, err) => {
     return res.status(500).json({ message: "Database error", error: err.message });
 };
 
-
 const MEDICAL_TEAM_CASE_LIMIT = 5;
 
 // Keep a team's stored availability in sync with its active workload.
@@ -41,18 +40,14 @@ const syncMedicalTeamAvailability = async (connection, medicalTeamId) => {
     );
 
     const nextAvailability = Number(load.active_cases) >= MEDICAL_TEAM_CASE_LIMIT ? "BUSY" : "AVAILABLE";
-    await connection.query(
-        `UPDATE medical_teams SET availability = ? WHERE medical_team_id = ?`,
-        [nextAvailability, medicalTeamId]
-    );
+    await connection.query(`UPDATE medical_teams SET availability = ? WHERE medical_team_id = ?`, [
+        nextAvailability,
+        medicalTeamId
+    ]);
 };
 
-// =================================
-// GET ALL MEDICAL TEAMS
-// =================================
-
+// Get all medical teams
 const getMedicalTeams = async (req, res) => {
-
     try {
         const [result] = await db.query(`
             SELECT
@@ -77,14 +72,9 @@ const getMedicalTeams = async (req, res) => {
     } catch (err) {
         return handleError(res, err);
     }
-
 };
 
-
-// =================================
-// CREATE MEDICAL TEAM (ADMIN ONLY)
-// =================================
-
+// Create medical team (admin only)
 const createMedicalTeam = async (req, res) => {
     let connection;
 
@@ -131,10 +121,9 @@ const createMedicalTeam = async (req, res) => {
             ]
         );
 
-        const [created] = await connection.query(
-            `SELECT * FROM medical_teams WHERE medical_team_id = ?`,
-            [result.insertId]
-        );
+        const [created] = await connection.query(`SELECT * FROM medical_teams WHERE medical_team_id = ?`, [
+            result.insertId
+        ]);
 
         await connection.commit();
 
@@ -150,14 +139,9 @@ const createMedicalTeam = async (req, res) => {
     }
 };
 
-// =================================
-// CREATE MEDICAL REQUEST
-// =================================
-
+// Create medical request
 const createMedicalRequest = async (req, res) => {
-
     try {
-
         const { family_id, problem_description, priority } = req.body;
 
         if (!family_id || !problem_description || !priority) {
@@ -182,21 +166,14 @@ const createMedicalRequest = async (req, res) => {
             message: "Medical request created successfully",
             medical_request_id: result.insertId
         });
-
     } catch (err) {
         return handleError(res, err);
     }
-
 };
 
-
-// =================================
-// ASSIGN MEDICAL SUPPORT
+// Assign medical support
 // (one assignment per request; assigning again replaces the team / volunteer)
-// =================================
-
 const assignMedicalSupport = async (req, res) => {
-
     const { medical_request_id, medical_team_id, volunteer_id } = req.body;
 
     if (!medical_request_id || (!medical_team_id && !volunteer_id)) {
@@ -206,7 +183,6 @@ const assignMedicalSupport = async (req, res) => {
     let connection;
 
     try {
-
         connection = await db.getConnection();
         await connection.beginTransaction();
 
@@ -258,13 +234,19 @@ const assignMedicalSupport = async (req, res) => {
                     [medical_team_id]
                 );
                 if (Number(load.active_cases) >= MEDICAL_TEAM_CASE_LIMIT) {
-                    throw new MedicalError(400, `This medical team already has ${MEDICAL_TEAM_CASE_LIMIT} active cases and is busy`);
+                    throw new MedicalError(
+                        400,
+                        `This medical team already has ${MEDICAL_TEAM_CASE_LIMIT} active cases and is busy`
+                    );
                 }
             }
         }
 
         if (volunteer_id && Number(volunteer_id) !== Number(previousVolunteer)) {
-            const [vol] = await connection.query(`SELECT availability FROM volunteers WHERE volunteer_id = ?`, [volunteer_id]);
+            const [vol] = await connection.query(
+                `SELECT availability FROM volunteers WHERE volunteer_id = ?`,
+                [volunteer_id]
+            );
             if (vol.length === 0) {
                 throw new MedicalError(404, "Volunteer not found");
             }
@@ -293,13 +275,21 @@ const assignMedicalSupport = async (req, res) => {
 
         // Free the old volunteer, lock the new one
         if (previousVolunteer && Number(previousVolunteer) !== Number(volunteer_id)) {
-            await connection.query(`UPDATE volunteers SET availability = 'AVAILABLE' WHERE volunteer_id = ?`, [previousVolunteer]);
+            await connection.query(
+                `UPDATE volunteers SET availability = 'AVAILABLE' WHERE volunteer_id = ?`,
+                [previousVolunteer]
+            );
         }
         if (volunteer_id) {
-            await connection.query(`UPDATE volunteers SET availability = 'BUSY' WHERE volunteer_id = ?`, [volunteer_id]);
+            await connection.query(`UPDATE volunteers SET availability = 'BUSY' WHERE volunteer_id = ?`, [
+                volunteer_id
+            ]);
         }
 
-        await connection.query(`UPDATE medical_requests SET status = 'ASSIGNED' WHERE medical_request_id = ?`, [medical_request_id]);
+        await connection.query(
+            `UPDATE medical_requests SET status = 'ASSIGNED' WHERE medical_request_id = ?`,
+            [medical_request_id]
+        );
 
         if (previousMedicalTeam && Number(previousMedicalTeam) !== Number(medical_team_id)) {
             await syncMedicalTeamAvailability(connection, previousMedicalTeam);
@@ -311,25 +301,17 @@ const assignMedicalSupport = async (req, res) => {
         await connection.commit();
 
         res.json({ message: "Medical support assigned successfully", assignment_id });
-
     } catch (err) {
         if (connection) await connection.rollback().catch(() => {});
         return handleError(res, err);
     } finally {
         if (connection) connection.release();
     }
-
 };
 
-
-// =================================
-// GET ALL MEDICAL REQUESTS (WITH ASSIGNMENT HISTORY)
-// =================================
-
+// Get all medical requests (with assignment history)
 const getMedicalRequests = async (req, res) => {
-
     try {
-
         const [result] = await db.query(`
             SELECT
                 mr.medical_request_id,
@@ -360,20 +342,13 @@ const getMedicalRequests = async (req, res) => {
         `);
 
         res.json(result);
-
     } catch (err) {
         return handleError(res, err);
     }
-
 };
 
-
-// =================================
-// UPDATE MEDICAL ASSIGNMENT STATUS
-// =================================
-
+// Update medical assignment status
 const updateMedicalAssignmentStatus = async (req, res) => {
-
     const { assignment_id, status } = req.body;
 
     if (!assignment_id || !["ASSIGNED", "COMPLETED"].includes(status)) {
@@ -383,7 +358,6 @@ const updateMedicalAssignmentStatus = async (req, res) => {
     let connection;
 
     try {
-
         connection = await db.getConnection();
         await connection.beginTransaction();
 
@@ -396,12 +370,21 @@ const updateMedicalAssignmentStatus = async (req, res) => {
         }
         const assignment = rows[0];
 
-        await connection.query(`UPDATE medical_assignments SET status = ? WHERE assignment_id = ?`, [status, assignment_id]);
-        await connection.query(`UPDATE medical_requests SET status = ? WHERE medical_request_id = ?`, [status, assignment.medical_request_id]);
+        await connection.query(`UPDATE medical_assignments SET status = ? WHERE assignment_id = ?`, [
+            status,
+            assignment_id
+        ]);
+        await connection.query(`UPDATE medical_requests SET status = ? WHERE medical_request_id = ?`, [
+            status,
+            assignment.medical_request_id
+        ]);
 
         // Completed work frees the volunteer again
         if (status === "COMPLETED" && assignment.volunteer_id) {
-            await connection.query(`UPDATE volunteers SET availability = 'AVAILABLE' WHERE volunteer_id = ?`, [assignment.volunteer_id]);
+            await connection.query(
+                `UPDATE volunteers SET availability = 'AVAILABLE' WHERE volunteer_id = ?`,
+                [assignment.volunteer_id]
+            );
         }
         if (assignment.medical_team_id) {
             await syncMedicalTeamAvailability(connection, assignment.medical_team_id);
@@ -410,25 +393,17 @@ const updateMedicalAssignmentStatus = async (req, res) => {
         await connection.commit();
 
         res.json({ message: "Medical assignment status updated" });
-
     } catch (err) {
         if (connection) await connection.rollback().catch(() => {});
         return handleError(res, err);
     } finally {
         if (connection) connection.release();
     }
-
 };
 
-
-// =================================
-// FIND VOLUNTEER BY SKILL
-// =================================
-
+// Find volunteer by skill
 const findVolunteerBySkill = async (req, res) => {
-
     try {
-
         const { skill_name } = req.query;
 
         const [result] = await db.query(
@@ -450,13 +425,10 @@ const findVolunteerBySkill = async (req, res) => {
         );
 
         res.json(result);
-
     } catch (err) {
         return handleError(res, err);
     }
-
 };
-
 
 module.exports = {
     getMedicalTeams,

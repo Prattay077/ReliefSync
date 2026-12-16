@@ -1,10 +1,6 @@
 const db = require("../config/db");
 
-
-// =================================
 // GET ITEMS (relief item catalogue)
-// =================================
-
 const getItems = async (req, res) => {
     try {
         const [result] = await db.query(`
@@ -27,11 +23,7 @@ const getItems = async (req, res) => {
     }
 };
 
-
-// =================================
-// GET ITEM CATEGORIES
-// =================================
-
+// Get item categories
 const getItemCategories = async (req, res) => {
     try {
         const [result] = await db.query(`SELECT * FROM item_categories ORDER BY category_name`);
@@ -42,12 +34,8 @@ const getItemCategories = async (req, res) => {
     }
 };
 
-
-// =================================
-// GET DONORS
+// Get donors
 // A DONOR account only sees its own donor profile.
-// =================================
-
 const getDonors = async (req, res) => {
     try {
         let sql = `
@@ -70,7 +58,6 @@ const getDonors = async (req, res) => {
         return res.status(500).json({ message: "Database error" });
     }
 };
-
 
 module.exports = {
     getItems,

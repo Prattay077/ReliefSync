@@ -1,17 +1,14 @@
 const db = require("../config/db");
 
-
-// =================================
-// GET ALL RELIEF REQUESTS
-// =================================
-
+// Get all relief requests
 const getAllRequests = async (req, res) => {
     try {
         const params = [];
         // Shelter managers only see requests for the shelters assigned to them
-        const scope = req.user.role_id === 2
-            ? `WHERE rr.shelter_id IN (SELECT sm.shelter_id FROM shelter_managers sm WHERE sm.user_id = ?)`
-            : "";
+        const scope =
+            req.user.role_id === 2
+                ? `WHERE rr.shelter_id IN (SELECT sm.shelter_id FROM shelter_managers sm WHERE sm.user_id = ?)`
+                : "";
         if (req.user.role_id === 2) params.push(req.user.user_id);
 
         const sql = `
@@ -42,11 +39,7 @@ const getAllRequests = async (req, res) => {
     }
 };
 
-
-// =================================
-// CREATE RELIEF REQUEST
-// =================================
-
+// Create relief request
 const createRequest = async (req, res) => {
     try {
         const { shelter_id, priority, notes } = req.body;
@@ -71,7 +64,14 @@ const createRequest = async (req, res) => {
                 (request_code, shelter_id, priority, status, requested_by, notes)
                 VALUES (?, ?, ?, ?, ?, ?)
             `;
-            const [result] = await db.query(sql, [request_code, shelter_id, priority, "REQUESTED", user_id, notes || null]);
+            const [result] = await db.query(sql, [
+                request_code,
+                shelter_id,
+                priority,
+                "REQUESTED",
+                user_id,
+                notes || null
+            ]);
             return res.status(201).json({
                 message: "Relief request created successfully",
                 request_id: result.insertId,
@@ -79,7 +79,7 @@ const createRequest = async (req, res) => {
             });
         }
 
-        // SHELTER MANAGER
+        // Shelter manager
         if (role_id === 2) {
             const checkSql = `
                 SELECT shelter_id
@@ -95,7 +95,14 @@ const createRequest = async (req, res) => {
                 (request_code, shelter_id, priority, status, requested_by, notes)
                 VALUES (?, ?, ?, ?, ?, ?)
             `;
-            const [result] = await db.query(sql, [request_code, shelter_id, priority, "REQUESTED", user_id, notes || null]);
+            const [result] = await db.query(sql, [
+                request_code,
+                shelter_id,
+                priority,
+                "REQUESTED",
+                user_id,
+                notes || null
+            ]);
             return res.status(201).json({
                 message: "Relief request created successfully",
                 request_id: result.insertId,
@@ -104,18 +111,13 @@ const createRequest = async (req, res) => {
         }
 
         return res.status(403).json({ message: "Access denied" });
-
     } catch (err) {
         console.log(err);
         return res.status(500).json({ message: "Database error", error: err.message });
     }
 };
 
-
-// =================================
-// UPDATE STATUS
-// =================================
-
+// Update status
 const updateRequestStatus = async (req, res) => {
     try {
         const { request_id, status } = req.body;
@@ -136,7 +138,9 @@ const updateRequestStatus = async (req, res) => {
             return res.status(403).json({ message: "You cannot update request status" });
         }
 
-        const [currentResult] = await db.query(`SELECT status FROM relief_requests WHERE request_id = ?`, [request_id]);
+        const [currentResult] = await db.query(`SELECT status FROM relief_requests WHERE request_id = ?`, [
+            request_id
+        ]);
         if (currentResult.length === 0) {
             return res.status(404).json({ message: "Request not found" });
         }
@@ -154,13 +158,11 @@ const updateRequestStatus = async (req, res) => {
         await db.query(updateSql, [status, user_id, request_id]);
 
         res.json({ message: "Request status updated successfully" });
-
     } catch (err) {
         console.error(err);
         return res.status(500).json({ message: "Database error", error: err.message });
     }
 };
-
 
 module.exports = {
     getAllRequests,

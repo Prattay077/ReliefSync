@@ -1,21 +1,17 @@
 const db = require("../config/db");
 
-
-// =================================
-// CHECK SHELTER ACCESS
-// =================================
-
+// Check shelter access
 const checkShelterAccess = (req, shelter_id) => {
     return new Promise((resolve, reject) => {
         const user_id = req.user.user_id;
         const role_id = req.user.role_id;
 
-        // ADMIN + RELIEF_MANAGER
+        // Admin + relief manager
         if (role_id === 1 || role_id === 3) {
             return resolve(true);
         }
 
-        // SHELTER_MANAGER
+        // Shelter manager
         if (role_id === 2) {
             const sql = `
                 SELECT shelter_id
@@ -23,7 +19,8 @@ const checkShelterAccess = (req, shelter_id) => {
                 WHERE user_id = ?
                 AND shelter_id = ?
             `;
-            return db.query(sql, [user_id, shelter_id])
+            return db
+                .query(sql, [user_id, shelter_id])
                 .then(([result]) => {
                     resolve(result.length > 0);
                 })
@@ -34,16 +31,12 @@ const checkShelterAccess = (req, shelter_id) => {
     });
 };
 
-
-// =================================
-// GET INVENTORY LIST
-// =================================
-
+// Get inventory list
 const getInventory = async (req, res) => {
     try {
         const user_id = req.user.user_id;
         const role_id = req.user.role_id;
-        
+
         let sql = `
         SELECT
             si.inventory_id,
@@ -75,9 +68,9 @@ const getInventory = async (req, res) => {
         LEFT JOIN item_categories ic
         ON i.category_id = ic.category_id
         `;
-        
+
         let values = [role_id, user_id];
-        
+
         if (role_id === 2) {
             sql += `
             WHERE si.shelter_id IN
@@ -102,7 +95,7 @@ const getInventory = async (req, res) => {
             `;
             values.push(user_id);
         }
-        
+
         const [result] = await db.query(sql, values);
         res.json(result);
     } catch (err) {
@@ -111,27 +104,23 @@ const getInventory = async (req, res) => {
     }
 };
 
-
-// =================================
-// REDUCE INVENTORY WITH TRANSACTION
-// =================================
-
+// Reduce inventory with transaction
 const reduceInventory = async (req, res) => {
     try {
         const { shelter_id, item_id, quantity } = req.body;
-        
+
         if (!quantity || isNaN(quantity) || quantity <= 0) {
             return res.status(400).json({ message: "Quantity must be greater than zero" });
         }
-        
+
         const allowed = await checkShelterAccess(req, shelter_id);
         if (!allowed) {
             return res.status(403).json({ message: "You cannot access this shelter inventory" });
         }
-        
+
         const connection = await db.getConnection();
         await connection.beginTransaction();
-        
+
         try {
             const updateSql = `
                 UPDATE shelter_inventory
@@ -140,19 +129,24 @@ const reduceInventory = async (req, res) => {
                 AND item_id = ?
                 AND quantity >= ?
             `;
-            const [updateResult] = await connection.query(updateSql, [quantity, shelter_id, item_id, quantity]);
-            
+            const [updateResult] = await connection.query(updateSql, [
+                quantity,
+                shelter_id,
+                item_id,
+                quantity
+            ]);
+
             if (updateResult.affectedRows === 0) {
                 throw new Error("Insufficient stock or item not found");
             }
-            
+
             const balanceSql = `
                 SELECT inventory_id, quantity
                 FROM shelter_inventory
                 WHERE shelter_id = ? AND item_id = ?
             `;
             const [stock] = await connection.query(balanceSql, [shelter_id, item_id]);
-            
+
             const txnSql = `
                 INSERT INTO inventory_transactions
                 (inventory_id, txn_type, quantity, balance_after, reference_type, created_by)
@@ -166,17 +160,15 @@ const reduceInventory = async (req, res) => {
                 "INVENTORY_REDUCE",
                 req.user.user_id
             ]);
-            
+
             await connection.commit();
             res.json({ message: "Inventory reduced successfully" });
-            
         } catch (err) {
             await connection.rollback();
             throw err;
         } finally {
             connection.release();
         }
-        
     } catch (err) {
         console.error(err);
         if (err.message === "Insufficient stock or item not found") {
@@ -186,33 +178,29 @@ const reduceInventory = async (req, res) => {
     }
 };
 
-
-// =================================
-// ADD INVENTORY WITH TRANSACTION
-// =================================
-
+// Add inventory with transaction
 const addInventory = async (req, res) => {
     try {
         const { shelter_id, item_id, quantity } = req.body;
-        
+
         if (!quantity || isNaN(quantity) || quantity <= 0) {
             return res.status(400).json({ message: "Quantity must be greater than zero" });
         }
-        
+
         const allowed = await checkShelterAccess(req, shelter_id);
         if (!allowed) {
             return res.status(403).json({ message: "You cannot access this shelter inventory" });
         }
-        
+
         const connection = await db.getConnection();
         await connection.beginTransaction();
-        
+
         try {
             const checkSql = `SELECT * FROM shelter_inventory WHERE shelter_id = ? AND item_id = ?`;
             const [existing] = await connection.query(checkSql, [shelter_id, item_id]);
-            
+
             let inventoryId;
-            
+
             if (existing.length > 0) {
                 // Existing item
                 const updateSql = `UPDATE shelter_inventory SET quantity = quantity + ? WHERE shelter_id = ? AND item_id = ?`;
@@ -224,13 +212,13 @@ const addInventory = async (req, res) => {
                 const [result] = await connection.query(insertSql, [shelter_id, item_id, quantity]);
                 inventoryId = result.insertId;
             }
-            
+
             // Get balance after
             const [stock] = await connection.query(
                 `SELECT inventory_id, quantity FROM shelter_inventory WHERE inventory_id = ?`,
                 [inventoryId]
             );
-            
+
             // Save transaction
             const txnSql = `
                 INSERT INTO inventory_transactions
@@ -245,30 +233,22 @@ const addInventory = async (req, res) => {
                 "INVENTORY_ADD",
                 req.user.user_id
             ]);
-            
+
             await connection.commit();
             res.json({ message: "Inventory updated successfully" });
-            
         } catch (err) {
             await connection.rollback();
             throw err;
         } finally {
             connection.release();
         }
-        
     } catch (err) {
         console.error(err);
         res.status(500).json({ message: "Database error", error: err.message });
     }
 };
 
-
-
-
-// =================================
-// ADD BRAND NEW ITEM + INITIAL STOCK
-// =================================
-
+// Add brand new item + initial stock
 const addNewInventoryItem = async (req, res) => {
     const connection = await db.getConnection();
 
@@ -353,7 +333,6 @@ const addNewInventoryItem = async (req, res) => {
             item_id: itemResult.insertId,
             inventory_id: inventoryResult.insertId
         });
-
     } catch (err) {
         await connection.rollback();
         console.error(err);
@@ -363,11 +342,7 @@ const addNewInventoryItem = async (req, res) => {
     }
 };
 
-
-// =================================
-// GET LOW STOCK ITEMS
-// =================================
-
+// Get low stock items
 const getLowStock = async (req, res) => {
     try {
         const sql = `
@@ -395,24 +370,23 @@ const getLowStock = async (req, res) => {
     }
 };
 
-
-// =================================
-// VOLUNTEER: REPORT LOW / EMPTY STOCK TO SHELTER MANAGER
-// =================================
+// Volunteer: report low / empty stock to shelter manager
 const reportLowStock = async (req, res) => {
     try {
         const user_id = req.user.user_id;
         const inventory_id = Number(req.params.inventoryId);
-        const note = String(req.body?.note || '').trim().slice(0, 255) || null;
+        const note =
+            String(req.body?.note || "")
+                .trim()
+                .slice(0, 255) || null;
 
         if (!inventory_id) {
             return res.status(400).json({ message: "Valid inventory id is required" });
         }
 
-        const [profiles] = await db.query(
-            `SELECT volunteer_id FROM volunteers WHERE user_id = ? LIMIT 1`,
-            [user_id]
-        );
+        const [profiles] = await db.query(`SELECT volunteer_id FROM volunteers WHERE user_id = ? LIMIT 1`, [
+            user_id
+        ]);
 
         if (!profiles.length) {
             return res.status(404).json({ message: "Volunteer profile not found" });
@@ -444,7 +418,9 @@ const reportLowStock = async (req, res) => {
         );
 
         if (!rows.length) {
-            return res.status(403).json({ message: "You can only report stock for your active assigned shelter" });
+            return res
+                .status(403)
+                .json({ message: "You can only report stock for your active assigned shelter" });
         }
 
         const stock = rows[0];
@@ -461,7 +437,10 @@ const reportLowStock = async (req, res) => {
         );
 
         if (existing.length) {
-            return res.status(409).json({ message: "You already reported this stock item. The shelter manager has not acknowledged it yet." });
+            return res.status(409).json({
+                message:
+                    "You already reported this stock item. The shelter manager has not acknowledged it yet."
+            });
         }
 
         const [result] = await db.query(
@@ -489,10 +468,7 @@ const reportLowStock = async (req, res) => {
     }
 };
 
-
-// =================================
-// SHELTER MANAGER: VIEW VOLUNTEER STOCK REPORTS
-// =================================
+// Shelter manager: view volunteer stock reports
 const getMyStockReports = async (req, res) => {
     try {
         const [reports] = await db.query(
@@ -534,10 +510,7 @@ const getMyStockReports = async (req, res) => {
     }
 };
 
-
-// =================================
-// SHELTER MANAGER: ACKNOWLEDGE A STOCK REPORT
-// =================================
+// Shelter manager: acknowledge a stock report
 const acknowledgeStockReport = async (req, res) => {
     try {
         const report_id = Number(req.params.reportId);
@@ -571,7 +544,6 @@ const acknowledgeStockReport = async (req, res) => {
         return res.status(500).json({ message: "Database error", error: err.message });
     }
 };
-
 
 module.exports = {
     getInventory,

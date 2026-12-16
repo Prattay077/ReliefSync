@@ -1,10 +1,6 @@
 const db = require("../config/db");
 
-
-// =================================
-// GET ALL FAMILIES
-// =================================
-
+// Get all families
 const getAllFamilies = async (req, res) => {
     try {
         const sql = `
@@ -30,43 +26,27 @@ const getAllFamilies = async (req, res) => {
     }
 };
 
-
-// =================================
-// CREATE FAMILY
-// =================================
-
+// Create family
 const createFamily = async (req, res) => {
     try {
-        const {
-            family_code,
-            contact_phone,
-            current_district,
-            current_area,
-            priority
-        } = req.body;
+        const { family_code, contact_phone, current_district, current_area, priority } = req.body;
 
         const registered_by = req.user.user_id;
 
-        // REQUIRED FIELD VALIDATION
-        if (
-            !family_code ||
-            !contact_phone ||
-            !current_district ||
-            !current_area ||
-            !priority
-        ) {
+        // Required field validation
+        if (!family_code || !contact_phone || !current_district || !current_area || !priority) {
             return res.status(400).json({ message: "All fields are required" });
         }
 
         const cleanFamilyCode = family_code.trim();
 
-        // PRIORITY VALIDATION
+        // Priority validation
         const allowedPriority = ["LOW", "MEDIUM", "HIGH", "CRITICAL"];
         if (!allowedPriority.includes(priority)) {
             return res.status(400).json({ message: "Invalid priority" });
         }
 
-        // CHECK DUPLICATE FAMILY CODE
+        // Check duplicate family code
         const checkSql = `SELECT family_id FROM families WHERE family_code = ?`;
         const [existing] = await db.query(checkSql, [cleanFamilyCode]);
 
@@ -74,7 +54,7 @@ const createFamily = async (req, res) => {
             return res.status(400).json({ message: "Family already registered" });
         }
 
-        // INSERT FAMILY
+        // Insert family
         const insertSql = `
             INSERT INTO families
             (
@@ -88,24 +68,20 @@ const createFamily = async (req, res) => {
             VALUES (?,?,?,?,?,?)
         `;
 
-        const [result] = await db.query(
-            insertSql,
-            [
-                cleanFamilyCode,
-                contact_phone,
-                current_district,
-                current_area,
-                priority,
-                registered_by
-            ]
-        );
+        const [result] = await db.query(insertSql, [
+            cleanFamilyCode,
+            contact_phone,
+            current_district,
+            current_area,
+            priority,
+            registered_by
+        ]);
 
         res.status(201).json({
             message: "Family registered successfully",
             family_id: result.insertId,
             registered_by
         });
-
     } catch (err) {
         if (err.code === "ER_DUP_ENTRY") {
             return res.status(400).json({ message: "Family already registered" });
@@ -115,16 +91,9 @@ const createFamily = async (req, res) => {
     }
 };
 
-
-
-// =================================
-// GET FAMILY MEMBERS
-// =================================
-
+// Get family members
 const getFamilyMembers = async (req, res) => {
-
     try {
-
         const { id } = req.params;
 
         const [result] = await db.query(
@@ -146,31 +115,20 @@ const getFamilyMembers = async (req, res) => {
         );
 
         res.json(result);
-
     } catch (err) {
-
         console.error(err);
         return res.status(500).json({ message: "Database error" });
-
     }
-
 };
 
-
-
-
-// =================================
-// GET FAMILY MEMBER CAPACITY
-// =================================
-
+// Get family member capacity
 const getFamilyMemberCapacity = async (req, res) => {
     try {
         const { id } = req.params;
 
-        const [family] = await db.query(
-            `SELECT family_id, family_code FROM families WHERE family_id = ?`,
-            [id]
-        );
+        const [family] = await db.query(`SELECT family_id, family_code FROM families WHERE family_id = ?`, [
+            id
+        ]);
 
         if (family.length === 0) {
             return res.status(404).json({ message: "Family not found" });
@@ -206,32 +164,20 @@ const getFamilyMemberCapacity = async (req, res) => {
             has_active_admission: admissionRows.length > 0,
             can_add_member: admissionRows.length > 0 && remainingSlots > 0
         });
-
     } catch (err) {
         console.error(err);
         return res.status(500).json({ message: "Database error", error: err.message });
     }
 };
 
-// =================================
-// ADD FAMILY MEMBER
-// =================================
-
+// Add family member
 const addFamilyMember = async (req, res) => {
-
     let connection;
 
     try {
-
         const { id } = req.params;
 
-        const {
-            full_name,
-            age_years,
-            sex,
-            is_head,
-            relationship_to_head
-        } = req.body;
+        const { full_name, age_years, sex, is_head, relationship_to_head } = req.body;
 
         const name = (full_name || "").trim();
 
@@ -303,7 +249,7 @@ const addFamilyMember = async (req, res) => {
             });
         }
 
-        // ONLY ONE HEAD PER FAMILY
+        // Only one head per family
         const head = is_head === true || is_head === 1 || is_head === "1";
 
         if (head) {
@@ -329,7 +275,7 @@ const addFamilyMember = async (req, res) => {
                 age,
                 sex || null,
                 head ? 1 : 0,
-                head ? "HEAD" : ((relationship_to_head || "").trim() || null)
+                head ? "HEAD" : (relationship_to_head || "").trim() || null
             ]
         );
 
@@ -344,31 +290,22 @@ const addFamilyMember = async (req, res) => {
             recorded_member_count: newMemberCount,
             remaining_slots: Math.max(admittedMemberCount - newMemberCount, 0)
         });
-
     } catch (err) {
-
         if (connection) {
             await connection.rollback().catch(() => {});
         }
 
         console.error(err);
         return res.status(500).json({ message: "Database error", error: err.message });
-
     } finally {
         if (connection) connection.release();
     }
-
 };
 
-
-
-// =================================
-// REMOVE ONE FAMILY MEMBER (ADMIN)
+// Remove one family member (admin)
 // The person leaves the shelter, so the active admission and the shelter
 // occupancy shrink by one. If they were the last admitted person the
 // admission is closed and the family is marked relocated.
-// =================================
-
 const removeFamilyMember = async (req, res) => {
     const family_id = Number(req.params.id);
     const member_id = Number(req.params.memberId);
@@ -415,7 +352,9 @@ const removeFamilyMember = async (req, res) => {
                     `UPDATE shelter_admissions SET admitted_member_count = 0, status = 'DISCHARGED', discharged_at = CURRENT_TIMESTAMP WHERE admission_id = ?`,
                     [adm.admission_id]
                 );
-                await connection.query(`UPDATE families SET status = 'RELOCATED' WHERE family_id = ?`, [family_id]);
+                await connection.query(`UPDATE families SET status = 'RELOCATED' WHERE family_id = ?`, [
+                    family_id
+                ]);
             } else {
                 await connection.query(
                     `UPDATE shelter_admissions SET admitted_member_count = admitted_member_count - 1 WHERE admission_id = ?`,
@@ -435,7 +374,11 @@ const removeFamilyMember = async (req, res) => {
         await connection.query(
             `INSERT INTO audit_logs (user_id, action_type, entity_type, entity_id, description)
              VALUES (?, 'DELETE', 'FAMILY_MEMBER', ?, ?)`,
-            [req.user.user_id, member_id, `Member "${members[0].full_name}" removed from family ID ${family_id} by administrator`]
+            [
+                req.user.user_id,
+                member_id,
+                `Member "${members[0].full_name}" removed from family ID ${family_id} by administrator`
+            ]
         );
 
         await connection.commit();
@@ -445,7 +388,6 @@ const removeFamilyMember = async (req, res) => {
             released_places: released,
             admission_closed: admissionClosed
         });
-
     } catch (err) {
         if (connection) await connection.rollback().catch(() => {});
         console.error(err);
@@ -455,13 +397,9 @@ const removeFamilyMember = async (req, res) => {
     }
 };
 
-
-// =================================
-// REMOVE A WHOLE FAMILY (ADMIN)
+// Remove a whole family (admin)
 // Releases any occupied shelter places, then deletes the family with its
 // members, admissions and medical requests.
-// =================================
-
 const removeFamily = async (req, res) => {
     const family_id = Number(req.params.id);
 
@@ -513,13 +451,16 @@ const removeFamily = async (req, res) => {
         await connection.query(
             `INSERT INTO audit_logs (user_id, action_type, entity_type, entity_id, description)
              VALUES (?, 'DELETE', 'FAMILY', ?, ?)`,
-            [req.user.user_id, family_id, `Family ${families[0].family_code} (ID ${family_id}) removed by administrator`]
+            [
+                req.user.user_id,
+                family_id,
+                `Family ${families[0].family_code} (ID ${family_id}) removed by administrator`
+            ]
         );
 
         await connection.commit();
 
         res.json({ message: "Family removed successfully", released_places: released });
-
     } catch (err) {
         if (connection) await connection.rollback().catch(() => {});
         console.error(err);
@@ -528,7 +469,6 @@ const removeFamily = async (req, res) => {
         if (connection) connection.release();
     }
 };
-
 
 module.exports = {
     getAllFamilies,

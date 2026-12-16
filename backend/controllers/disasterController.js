@@ -1,6 +1,5 @@
 const db = require("../config/db");
 
-
 // Get all disasters
 const getAllDisasters = async (req, res) => {
     try {
@@ -16,14 +15,11 @@ const getAllDisasters = async (req, res) => {
         `);
 
         res.json(result);
-
     } catch (err) {
         console.log(err);
         return res.status(500).json({ message: "Database error" });
     }
 };
-
-
 
 module.exports = {
     getAllDisasters

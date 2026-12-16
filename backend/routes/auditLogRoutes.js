@@ -6,18 +6,8 @@ const { getAuditLogs, getInventoryTransactions } = require("../controllers/audit
 const { verifyToken } = require("../middleware/authMiddleware");
 const { checkRole } = require("../middleware/roleMiddleware");
 
-router.get(
-    "/",
-    verifyToken,
-    checkRole(1),
-    getAuditLogs
-);
+router.get("/", verifyToken, checkRole(1), getAuditLogs);
 
-router.get(
-    "/inventory-transactions",
-    verifyToken,
-    checkRole(1),
-    getInventoryTransactions
-);
+router.get("/inventory-transactions", verifyToken, checkRole(1), getInventoryTransactions);
 
 module.exports = router;
