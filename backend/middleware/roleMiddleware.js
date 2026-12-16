@@ -15,8 +15,6 @@ const checkRole = (...allowedRoles) => {
             });
         }
 
-        console.log("ROLE CHECK PASSED");
-
         next();
     };
 };

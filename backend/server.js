@@ -1,14 +1,19 @@
+const crypto = require("crypto");
 const express = require("express");
 const cors = require("cors");
 require("dotenv").config();
 
-// Development fallback so a fresh copy still runs before .env is created
+// Local fallback so a fresh copy still runs before .env is created
 if (!process.env.JWT_SECRET) {
-    process.env.JWT_SECRET = "reliefsync-dev-secret-change-me";
-    console.warn("JWT_SECRET is not set - using an insecure development default. Copy .env.example to .env.");
+    if (process.env.NODE_ENV === "production") {
+        console.error("JWT_SECRET is required in production.");
+        process.exit(1);
+    }
+    process.env.JWT_SECRET = crypto.randomBytes(48).toString("hex");
+    console.warn(
+        "JWT_SECRET is not set - using a random one, so everyone is signed out on restart. Copy .env.example to .env."
+    );
 }
-
-const db = require("./config/db");
 
 // Routes
 const shelterRoutes = require("./routes/shelterRoutes");
@@ -36,6 +41,12 @@ app.use(cors());
 
 app.use(express.json());
 
+// Express 5 leaves req.body undefined when a request has no JSON body
+app.use((req, res, next) => {
+    req.body ??= {};
+    next();
+});
+
 // Test
 app.get("/", (req, res) => {
     res.send("ReliefSync Backend Running");
@@ -62,8 +73,29 @@ app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/audit-logs", auditLogRoutes);
 app.use("/api", lookupRoutes);
 
-const PORT = process.env.PORT || 5000;
-
-app.listen(PORT, () => {
-    console.log(`Server running on port ${PORT}`);
+app.use((req, res) => {
+    res.status(404).json({ message: "Route not found" });
 });
+
+// Express recognises an error handler by its four arguments
+app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    const status = err.status || 500;
+    if (status >= 500) console.error(err);
+    res.status(status).json({ message: status < 500 ? "Invalid request" : "Server error" });
+});
+
+// Tests import the app without opening a port
+if (require.main === module) {
+    const PORT = process.env.PORT || 5000;
+
+    app.listen(PORT, (err) => {
+        if (err) {
+            console.error(`Could not start on port ${PORT}: ${err.message}`);
+            process.exit(1);
+        }
+        console.log(`Server running on port ${PORT}`);
+    });
+}
+
+module.exports = app;

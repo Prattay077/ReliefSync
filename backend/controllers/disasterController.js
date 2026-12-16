@@ -16,7 +16,7 @@ const getAllDisasters = async (req, res) => {
 
         res.json(result);
     } catch (err) {
-        console.log(err);
+        console.error(err);
         return res.status(500).json({ message: "Database error" });
     }
 };

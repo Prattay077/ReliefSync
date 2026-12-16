@@ -20,7 +20,7 @@ pool.getConnection()
         conn.release();
     })
     .catch((err) => {
-        console.log("Database connection failed:", err.message);
+        console.error("Database connection failed:", err.message);
     });
 
 module.exports = pool;
