@@ -35,7 +35,7 @@ export function StatCard({ label, value, icon: Icon, tone, hint, delta, deltaTon
         )}
       </div>
       <div className="stat__value" ref={ref}>
-        {display}
+        {value == null ? '—' : display}
         {suffix && <span style={{ fontSize: '1rem', color: 'var(--text-3)', marginLeft: 4, fontWeight: 500 }}>{suffix}</span>}
       </div>
       <div className="stat__foot">

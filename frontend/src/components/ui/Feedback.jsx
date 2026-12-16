@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { CircleAlert, Inbox, RefreshCw } from 'lucide-react';
+import { CircleAlert, Inbox, RefreshCw, TriangleAlert } from 'lucide-react';
 import { Button } from './Button';
 import { Logo } from '../brand/Logo';
 import { cx } from '../../utils/helpers';
@@ -112,5 +112,19 @@ export function ErrorState({ title = 'Something went wrong', error, message, onR
         </div>
       )}
     </motion.div>
+  );
+}
+
+/** Warning for dashboards built with loadAll(): some calls failed, or the last refresh did. */
+export function PartialDataAlert({ data, error, onRetry }) {
+  if (!data || (!error && Object.keys(data.errors || {}).length === 0)) return null;
+  return (
+    <div className="inline-alert inline-alert--warning" role="alert" style={{ alignItems: 'center' }}>
+      <TriangleAlert aria-hidden="true" style={{ marginTop: 0 }} />
+      <span style={{ flex: 1 }}>Some data could not be loaded. Numbers on this page may be missing or out of date.</span>
+      <Button variant="ghost" size="sm" onClick={onRetry}>
+        Try again
+      </Button>
+    </div>
   );
 }

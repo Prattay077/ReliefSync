@@ -5,7 +5,7 @@ import { Card, CardBody, CardHeader } from '../../components/ui/Card';
 import { StatCard, StatGrid } from '../../components/ui/StatCard';
 import { Button } from '../../components/ui/Button';
 import { PriorityBadge, StatusBadge } from '../../components/ui/Badge';
-import { EmptyState, ErrorState, Skeleton, StatSkeleton } from '../../components/ui/Feedback';
+import { EmptyState, ErrorState, PartialDataAlert, Skeleton, StatSkeleton } from '../../components/ui/Feedback';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { ColumnChart, StackedBar } from '../../components/charts/Charts';
 import { ActivityTimeline, DashboardHero, LowStockList, QuickActions, RequestQueue, SectionLink } from './Widgets';
@@ -141,6 +141,8 @@ export function ReliefManagerDashboard() {
             : []
         }
       />
+
+      <PartialDataAlert data={data} error={error} onRetry={refetch} />
 
       {loading && !data ? (
         <div className="stat-grid">

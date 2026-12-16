@@ -5,7 +5,7 @@ import { Card, CardBody, CardHeader } from '../../components/ui/Card';
 import { StatCard, StatGrid } from '../../components/ui/StatCard';
 import { Avatar } from '../../components/ui/Segmented';
 import { Badge, StatusBadge } from '../../components/ui/Badge';
-import { EmptyState, ErrorState, Skeleton, StatSkeleton } from '../../components/ui/Feedback';
+import { EmptyState, ErrorState, PartialDataAlert, Skeleton, StatSkeleton } from '../../components/ui/Feedback';
 import { BarList } from '../../components/charts/Charts';
 import { ActivityTimeline, DashboardHero, SectionLink } from './Widgets';
 import { useAuth } from '../../context/AuthContext';
@@ -39,7 +39,7 @@ export function VolunteerDashboard() {
     });
     return [...unique.values()];
   }, [active]);
-  const peopleAtActiveShelters = activeShelters.reduce((sum, a) => sum + (Number(a.current_occupancy) || 0), 0);
+  const peopleAtActiveShelters = activeShelters.reduce((sum, a) => sum + (Number(a.recorded_occupancy ?? a.current_occupancy) || 0), 0);
   const lowLines = inventory.filter((r) => stockState(r.quantity, r.reorder_level) !== 'IN_STOCK');
   const currentShelter = active[0] || assignments[0] || null;
 
@@ -80,6 +80,8 @@ export function VolunteerDashboard() {
         refreshing={refreshing}
       />
 
+      <PartialDataAlert data={data} error={error} onRetry={refetch} />
+
       {loading && !data ? (
         <div className="stat-grid">
           {Array.from({ length: 4 }).map((_, i) => (
@@ -91,7 +93,7 @@ export function VolunteerDashboard() {
           <StatCard label="Active assignments" value={active.length} icon={ClipboardList} tone="var(--role-volunteer)" hint="Open task details" onClick={() => navigate('/volunteer/assignments?status=ACTIVE')} />
           <StatCard label="Completed tasks" value={completed.length} icon={CircleCheck} tone="var(--success)" hint="View completed work" onClick={() => navigate('/volunteer/assignments?status=COMPLETED')} />
           <StatCard label="Shelters served" value={shelters.size} icon={House} tone="var(--accent)" hint="View assignment history" onClick={() => navigate('/volunteer/assignments')} />
-          <StatCard label="People at your shelters" value={peopleAtActiveShelters} icon={Users} tone="var(--accent)" hint="Current occupancy" onClick={() => navigate('/volunteer/assignments?status=ACTIVE')} />
+          <StatCard label="People at your shelters" value={peopleAtActiveShelters} icon={Users} tone="var(--accent)" hint="From active admissions" onClick={() => navigate('/volunteer/assignments?status=ACTIVE')} />
           <StatCard label="Supplies to watch" value={lowLines.length} icon={Boxes} tone="var(--warning)" hint="Open shelter inventory" onClick={() => navigate('/inventory')} />
         </StatGrid>
       )}

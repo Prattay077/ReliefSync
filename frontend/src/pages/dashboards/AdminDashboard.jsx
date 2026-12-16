@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { Card, CardBody, CardHeader } from '../../components/ui/Card';
 import { StatCard, StatGrid } from '../../components/ui/StatCard';
-import { ErrorState, StatSkeleton, Skeleton } from '../../components/ui/Feedback';
+import { ErrorState, PartialDataAlert, Skeleton, StatSkeleton } from '../../components/ui/Feedback';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { BarList, ColumnChart, StackedBar } from '../../components/charts/Charts';
 import {
@@ -144,7 +144,7 @@ export function AdminDashboard() {
       <DashboardHero
         user={user}
         role={ROLES.ADMIN}
-        subtitle="Here's the live state of the relief operation across every shelter, warehouse and team."
+        subtitle="Here's the live state of the relief operation across every shelter and team."
         onRefresh={refetch}
         refreshing={refreshing}
         stats={
@@ -157,6 +157,8 @@ export function AdminDashboard() {
             : []
         }
       />
+
+      <PartialDataAlert data={data} error={error} onRetry={refetch} />
 
       {loading && !data ? (
         <div className="stat-grid">
@@ -183,7 +185,7 @@ export function AdminDashboard() {
             tone="var(--warning)"
             delta={summary.critical_requests ? `${summary.critical_requests} critical` : undefined}
             deltaTone={summary.critical_requests ? 'bad' : 'neutral'}
-            hint={!summary.critical_requests ? 'No critical requests' : 'need a decision'}
+            hint={!summary.critical_requests ? 'No critical requests' : 'still open'}
             onClick={() => navigate('/requests')}
           />
           <StatCard
@@ -263,7 +265,7 @@ export function AdminDashboard() {
         </Card>
 
         <Card className="span-5" delay={0.14}>
-          <CardHeader icon={ScrollText} title="Recent activity" subtitle="Live audit trail" action={<SectionLink to="/audit-logs" />} />
+          <CardHeader icon={ScrollText} title="Recent activity" subtitle="Latest audit log entries" action={<SectionLink to="/audit-logs" />} />
           <CardBody>
             {loading && !data ? <Skeleton height={220} /> : <ActivityTimeline items={auditToTimeline(audit)} limit={6} />}
           </CardBody>

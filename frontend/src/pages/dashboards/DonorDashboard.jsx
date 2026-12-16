@@ -5,7 +5,7 @@ import { StatCard, StatGrid } from '../../components/ui/StatCard';
 import { Button } from '../../components/ui/Button';
 import { StatusBadge } from '../../components/ui/Badge';
 import { DataTable } from '../../components/ui/DataTable';
-import { ErrorState, StatSkeleton } from '../../components/ui/Feedback';
+import { ErrorState, PartialDataAlert, StatSkeleton } from '../../components/ui/Feedback';
 import { BarList, StackedBar } from '../../components/charts/Charts';
 import { DashboardHero } from './Widgets';
 import { DonationModal } from '../modules/forms';
@@ -22,7 +22,6 @@ export function DonorDashboard() {
 
   const { data, error, loading, refreshing, refetch } = useFetch(() => donationService.list());
 
-  // The donations endpoint returns all donations; a donor only sees their own pledges
   const mine = useMemo(() => (data || []).filter((d) => Number(d.donor_user_id) === Number(user?.user_id)), [data, user]);
 
   const received = mine.filter((d) => d.status === 'RECEIVED');
@@ -31,7 +30,9 @@ export function DonorDashboard() {
 
   const byShelter = useMemo(() => {
     const totals = new Map();
-    mine.forEach((d) => totals.set(d.shelter_name, (totals.get(d.shelter_name) || 0) + (Number(d.total_quantity) || 0)));
+    mine
+      .filter((d) => d.status === 'RECEIVED')
+      .forEach((d) => totals.set(d.shelter_name, (totals.get(d.shelter_name) || 0) + (Number(d.total_quantity) || 0)));
     return [...totals.entries()].map(([label, value]) => ({ label, value, icon: House })).sort((a, b) => b.value - a.value);
   }, [mine]);
 
@@ -100,11 +101,13 @@ export function DonorDashboard() {
           data
             ? [
                 { label: 'Units pledged', value: formatNumber(units) },
-                { label: 'Shelters supported', value: formatNumber(byShelter.length) },
+                { label: 'Shelters supported', value: formatNumber(new Set(mine.map((d) => d.shelter_name)).size) },
               ]
             : []
         }
       />
+
+      <PartialDataAlert data={data} error={error} onRetry={refetch} />
 
       {loading && !data ? (
         <div className="stat-grid">
@@ -160,7 +163,7 @@ export function DonorDashboard() {
             <StackedBar segments={statusMix} />
             <div style={{ marginTop: 26 }}>
               <div className="section-label">By shelter</div>
-              <BarList data={byShelter} emptyLabel="Donate to see your impact by shelter" />
+              <BarList data={byShelter} emptyLabel="Shelters appear here once they receive your donations" />
             </div>
           </CardBody>
         </Card>

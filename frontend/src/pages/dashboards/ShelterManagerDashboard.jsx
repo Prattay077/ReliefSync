@@ -5,7 +5,7 @@ import { Card, CardBody, CardHeader } from '../../components/ui/Card';
 import { StatCard, StatGrid } from '../../components/ui/StatCard';
 import { Button } from '../../components/ui/Button';
 import { PriorityBadge, StatusBadge } from '../../components/ui/Badge';
-import { EmptyState, ErrorState, Skeleton, StatSkeleton } from '../../components/ui/Feedback';
+import { EmptyState, ErrorState, PartialDataAlert, Skeleton, StatSkeleton } from '../../components/ui/Feedback';
 import { Ring } from '../../components/charts/Charts';
 import { ActivityTimeline, DashboardHero, LowStockList, QuickActions, SectionLink, ShelterOccupancy } from './Widgets';
 import { AdmitModal } from '../modules/forms';
@@ -28,6 +28,7 @@ export function ShelterManagerDashboard() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [admitOpen, setAdmitOpen] = useState(false);
+  const [admitFamily, setAdmitFamily] = useState(null);
 
   const { data, error, loading, refreshing, refetch } = useFetch(() =>
     loadAll({
@@ -115,6 +116,8 @@ export function ShelterManagerDashboard() {
           </>
         }
       />
+
+      <PartialDataAlert data={data} error={error} onRetry={refetch} />
 
       {loading && !data ? (
         <div className="stat-grid">
@@ -236,7 +239,7 @@ export function ShelterManagerDashboard() {
                         </div>
                       </div>
                       <div className="queue__actions">
-                        <Button variant="outline" size="sm" leftIcon={<DoorOpen />} onClick={() => setAdmitOpen(true)}>
+                        <Button variant="outline" size="sm" leftIcon={<DoorOpen />} onClick={() => setAdmitFamily(f)}>
                           Admit
                         </Button>
                       </div>
@@ -273,7 +276,16 @@ export function ShelterManagerDashboard() {
         </Card>
       </div>
 
-      <AdmitModal open={admitOpen} onClose={() => setAdmitOpen(false)} onCreated={refetch} families={needsShelter.length ? needsShelter : families} />
+      <AdmitModal
+        open={admitOpen || !!admitFamily}
+        family={admitFamily}
+        families={needsShelter.length ? needsShelter : families}
+        onClose={() => {
+          setAdmitOpen(false);
+          setAdmitFamily(null);
+        }}
+        onCreated={refetch}
+      />
     </div>
   );
 }
