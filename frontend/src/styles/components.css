@@ -450,7 +450,7 @@
 
 .input::placeholder,
 .textarea::placeholder {
-  color: var(--text-4);
+  color: var(--text-3);
 }
 
 .input:hover,
@@ -1383,11 +1383,6 @@
   white-space: nowrap;
 }
 
-.table th.is-sortable {
-  cursor: pointer;
-  user-select: none;
-}
-
 .table th.is-sortable:hover {
   color: var(--text-1);
 }
@@ -1396,6 +1391,12 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+
+.table th button.th-inner {
+  height: 42px;
+  letter-spacing: inherit;
+  text-transform: inherit;
 }
 
 .table th .sort-icon {
@@ -1442,6 +1443,28 @@
   cursor: pointer;
 }
 
+@media (max-width: 1366px) {
+  .table th,
+  .table td {
+    padding-inline: var(--space-3);
+  }
+}
+
+/* Row actions stay in view when the table is wider than its card */
+.table .is-sticky {
+  position: sticky;
+  right: 0;
+  background: var(--surface-1);
+}
+
+.table th.is-sticky {
+  z-index: 2;
+}
+
+.table tbody tr:hover td.is-sticky {
+  background: linear-gradient(rgba(148, 186, 255, 0.035), rgba(148, 186, 255, 0.035)), var(--surface-1);
+}
+
 .table tbody tr.is-clickable:hover td:first-child {
   box-shadow: inset 2px 0 0 var(--accent);
 }
@@ -1468,6 +1491,14 @@
 .cell-primary__sub {
   font-size: var(--text-xs);
   color: var(--text-3);
+}
+
+.cell-wrap {
+  display: inline-block;
+  width: max-content;
+  max-width: 220px;
+  padding-block: 10px;
+  white-space: normal;
 }
 
 .cell-with-icon {
@@ -1579,6 +1610,11 @@
 
   .table--responsive td.align-right {
     text-align: left;
+  }
+
+  .table--responsive tbody tr td.is-sticky {
+    position: static;
+    background: none;
   }
 
   .table-toolbar__meta {

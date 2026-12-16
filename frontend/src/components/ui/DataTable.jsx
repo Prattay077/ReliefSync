@@ -10,7 +10,8 @@ import { cx, exportCsv } from '../../utils/helpers';
  * Data table with search, sortable columns, pagination, CSV export,
  * loading/empty/error states and a card layout on small screens.
  *
- * columns: [{ key, header, render?(row), sortValue?(row), align?, width?, sortable?, csv? }]
+ * columns: [{ key, header, render?(row), sortValue?(row), align?, width?, sortable?, csv?, sticky? }]
+ * `sticky` pins a column to the right edge, so row actions stay visible in a wide table.
  */
 export function DataTable({
   columns,
@@ -123,16 +124,19 @@ export function DataTable({
                 return (
                   <th
                     key={col.key || col.header}
-                    className={cx(sortable && 'is-sortable', isSorted && 'is-sorted', col.align === 'right' && 'align-right')}
+                    className={cx(sortable && 'is-sortable', isSorted && 'is-sorted', col.align === 'right' && 'align-right', col.sticky && 'is-sticky')}
                     style={{ width: col.width }}
-                    onClick={sortable ? () => toggleSort(col) : undefined}
                     aria-sort={isSorted ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}
                     scope="col"
                   >
-                    <span className="th-inner">
-                      {col.header}
-                      {sortable && <SortIcon className="sort-icon" aria-hidden="true" />}
-                    </span>
+                    {sortable ? (
+                      <button type="button" className="th-inner" onClick={() => toggleSort(col)}>
+                        {col.header}
+                        <SortIcon className="sort-icon" aria-hidden="true" />
+                      </button>
+                    ) : (
+                      <span className="th-inner">{col.header}</span>
+                    )}
                   </th>
                 );
               })}
@@ -149,7 +153,7 @@ export function DataTable({
                 onKeyDown={
                   onRowClick
                     ? (e) => {
-                        if (e.key === 'Enter') onRowClick(row);
+                        if (e.key === 'Enter' && e.target === e.currentTarget) onRowClick(row);
                       }
                     : undefined
                 }
@@ -158,7 +162,7 @@ export function DataTable({
                   <td
                     key={col.key || col.header}
                     data-label={col.header}
-                    className={col.align === 'right' ? 'align-right' : undefined}
+                    className={cx(col.align === 'right' && 'align-right', col.sticky && 'is-sticky') || undefined}
                   >
                     {col.render ? col.render(row) : (row?.[col.key] ?? <span className="muted">—</span>)}
                   </td>
