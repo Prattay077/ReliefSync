@@ -3,8 +3,8 @@
  *
  *   npm run set-password -- <email> <new-password>
  *
- * Useful after importing the seed database, whose demo accounts ship with
- * unknown passwords. Uses the same bcrypt cost as the API (10 rounds).
+ * Use it to replace the published demo passwords, or to recover an account.
+ * It also sets the account to ACTIVE. Uses the same bcrypt cost as the API (10 rounds).
  */
 require("dotenv").config();
 
