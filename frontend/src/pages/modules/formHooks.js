@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useToast } from '../../context/ToastContext';
 import { useLookups } from '../../hooks/useLookups';
+import { useRole } from '../../hooks/useRole';
 import { familiesService, requestsService } from '../../services/api';
 import { notifyDataChanged } from '../../utils/events';
 
@@ -77,7 +78,9 @@ function suggestFamilyCode() {
 
 export function useRequestForm({ onCreated, defaultShelterId }) {
   const toast = useToast();
-  const { items = [], shelters = [] } = useLookups(['items', 'shelters']);
+  const { isShelterManager } = useRole();
+  const shelterKey = isShelterManager ? 'myShelters' : 'shelters';
+  const { items = [], [shelterKey]: shelters = [] } = useLookups(['items', shelterKey]);
   const [rawValues, setValues] = useState({ shelter_id: '', priority: 'HIGH', notes: '' });
   // Fall back to the caller's default shelter until the user picks one
   const values = { ...rawValues, shelter_id: rawValues.shelter_id || (defaultShelterId ? String(defaultShelterId) : '') };
@@ -107,20 +110,9 @@ export function useRequestForm({ onCreated, defaultShelterId }) {
         shelter_id: Number(values.shelter_id),
         priority: values.priority,
         notes: values.notes.trim() || undefined,
+        items: good.map((line) => ({ item_id: Number(line.item_id), requested_qty: Number(line.quantity) })),
       });
-      const failures = [];
-      for (const line of good) {
-        try {
-          await requestsService.addItem({ request_id: created.request_id, item_id: Number(line.item_id), requested_qty: Number(line.quantity) });
-        } catch (err) {
-          failures.push(err.message);
-        }
-      }
-      if (failures.length) {
-        toast.warning('Request created with warnings', `${created.request_code}: ${failures.length} item(s) could not be added.`);
-      } else {
-        toast.success('Relief request submitted', `${created.request_code} is now awaiting approval.`);
-      }
+      toast.success('Relief request submitted', `${created.request_code} is now awaiting approval.`);
       notifyDataChanged();
       onCreated?.(created);
       reset();

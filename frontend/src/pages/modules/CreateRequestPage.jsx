@@ -76,7 +76,7 @@ export function CreateRequestPage() {
           </Card>
           <div className="inline-alert">
             <Clock3 aria-hidden="true" />
-            <span>Critical requests are surfaced first to relief managers and in every manager's alerts.</span>
+            <span>Critical requests are highlighted in the relief managers' queue and counted on their dashboard.</span>
           </div>
           <div className="inline-alert">
             <ShieldCheck aria-hidden="true" />

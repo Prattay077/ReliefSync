@@ -228,30 +228,15 @@ function DispatchModal({ open, onClose, onDone, preselect }) {
 
     setSaving(true);
     try {
-      const created = await distributionService.create({ request_id: request.request_id, notes: notes.trim() || undefined });
-      const failures = [];
-      let finalStatus = null;
-      for (const l of toSend) {
-        try {
-          const res = await distributionService.addItem({
-            distribution_id: created.distribution_id,
-            request_item_id: l.request_item_id,
-            item_id: l.item_id,
-            quantity: Number(qty[l.request_item_id]),
-          });
-          finalStatus = res.status;
-        } catch (err) {
-          failures.push(`${l.item_name}: ${err.message}`);
-        }
-      }
-      if (failures.length) {
-        toast.warning(`${created.distribution_code} created with issues`, failures.join(' · '));
-      } else {
-        toast.success(
-          `${created.distribution_code} dispatched`,
-          `${formatNumber(total)} units to ${request.shelter_name}${finalStatus ? ` · request ${humanize(finalStatus).toLowerCase()}` : ''}.`
-        );
-      }
+      const created = await distributionService.create({
+        request_id: request.request_id,
+        notes: notes.trim() || undefined,
+        items: toSend.map((l) => ({ request_item_id: l.request_item_id, item_id: l.item_id, quantity: Number(qty[l.request_item_id]) })),
+      });
+      toast.success(
+        `${created.distribution_code} dispatched`,
+        `${formatNumber(total)} units to ${request.shelter_name}${created.status ? ` · request ${humanize(created.status).toLowerCase()}` : ''}.`
+      );
       notifyDataChanged();
       onDone?.();
       onClose();
@@ -272,7 +257,7 @@ function DispatchModal({ open, onClose, onDone, preselect }) {
       size="lg"
       icon={Truck}
       title="Dispatch distribution"
-      description="Fulfil an approved request. Stock is deducted from the shelter and logged in one transaction per item."
+      description="Fulfil an approved request. Stock is deducted from the shelter and logged in one transaction."
       footer={
         <>
           <span className="muted" style={{ marginRight: 'auto', fontSize: 'var(--text-sm)' }}>
