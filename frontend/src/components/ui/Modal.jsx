@@ -2,13 +2,13 @@ import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
-import { useEscape, useLockBodyScroll } from '../../hooks/useUi';
+import { trapTab, useEscape, useLockBodyScroll } from '../../hooks/useUi';
 import { cx } from '../../utils/helpers';
 import { modalPanel, overlayFade } from '../../utils/motion';
 
 /**
  * Accessible modal dialog. Closes on Escape / backdrop click, locks page scroll,
- * moves focus into the panel and restores it on close.
+ * keeps focus inside the panel and restores it on close.
  */
 export function Modal({
   open,
@@ -68,6 +68,7 @@ export function Modal({
             aria-modal="true"
             aria-label={typeof title === 'string' ? title : undefined}
             tabIndex={-1}
+            onKeyDown={(e) => trapTab(e, panelRef.current)}
             variants={modalPanel}
             initial="hidden"
             animate="show"

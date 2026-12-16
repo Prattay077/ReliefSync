@@ -1,13 +1,27 @@
+import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
-import { useEscape, useLockBodyScroll } from '../../hooks/useUi';
+import { trapTab, useEscape, useLockBodyScroll } from '../../hooks/useUi';
 import { drawerPanel, overlayFade } from '../../utils/motion';
 
-/** Right-side detail panel used for record details across modules. */
+/** Right-side detail panel for record details. Moves focus into the panel and returns it on close. */
 export function Drawer({ open, onClose, eyebrow, title, meta, footer, children }) {
+  const panelRef = useRef(null);
+  const lastFocused = useRef(null);
+
   useLockBodyScroll(open);
   useEscape(onClose, open);
+
+  useEffect(() => {
+    if (open) {
+      lastFocused.current = document.activeElement;
+      const t = setTimeout(() => panelRef.current?.focus(), 60);
+      return () => clearTimeout(t);
+    }
+    lastFocused.current?.focus?.();
+    return undefined;
+  }, [open]);
 
   return createPortal(
     <AnimatePresence>
@@ -22,10 +36,13 @@ export function Drawer({ open, onClose, eyebrow, title, meta, footer, children }
             onClick={onClose}
           />
           <motion.aside
+            ref={panelRef}
             className="drawer"
             role="dialog"
             aria-modal="true"
             aria-label={typeof title === 'string' ? title : 'Details'}
+            tabIndex={-1}
+            onKeyDown={(e) => trapTab(e, panelRef.current)}
             variants={drawerPanel}
             initial="hidden"
             animate="show"

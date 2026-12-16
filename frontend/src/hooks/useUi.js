@@ -84,17 +84,43 @@ export function useLockBodyScroll(locked) {
   }, [locked]);
 }
 
-/** Calls handler on Escape while `active`. */
+// Open overlays, oldest first
+const escapeStack = [];
+
+/** Calls handler on Escape while `active`. With overlays stacked, only the top one reacts. */
 export function useEscape(handler, active = true) {
   const handlerRef = useLatest(handler);
   useEffect(() => {
     if (!active) return undefined;
     const onKey = (e) => {
-      if (e.key === 'Escape') handlerRef.current?.(e);
+      if (e.key === 'Escape' && escapeStack[escapeStack.length - 1] === onKey) handlerRef.current?.(e);
     };
+    escapeStack.push(onKey);
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      escapeStack.splice(escapeStack.indexOf(onKey), 1);
+      window.removeEventListener('keydown', onKey);
+    };
   }, [active, handlerRef]);
+}
+
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]';
+
+/** Keeps Tab inside an open dialog. Use as the panel's onKeyDown. */
+export function trapTab(event, panel) {
+  if (event.key !== 'Tab' || !panel) return;
+  const focusable = [...panel.querySelectorAll(FOCUSABLE)].filter((el) => el.offsetParent !== null);
+  const first = focusable[0] || panel;
+  const last = focusable[focusable.length - 1] || panel;
+  const active = document.activeElement;
+  if (event.shiftKey && (active === first || active === panel)) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && active === last) {
+    event.preventDefault();
+    first.focus();
+  }
 }
 
 /** Closes something when a click lands outside `ref`. */
