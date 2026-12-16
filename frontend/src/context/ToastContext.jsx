@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import { Toaster } from '../components/ui/Toaster';
 
 const ToastContext = createContext(null);
 
@@ -7,6 +8,7 @@ const ToastContext = createContext(null);
  *   const toast = useToast();
  *   toast.success('Saved', 'Optional detail');
  *   toast.error(err.message);
+ * `toast` never changes, so it is safe in effect dependencies.
  */
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
@@ -38,18 +40,20 @@ export function ToastProvider({ children }) {
 
   const value = useMemo(
     () => ({
-      toasts,
-      removeToast,
-      addToast,
       success: (title, message, duration) => addToast('success', title, message, duration),
       error: (title, message, duration) => addToast('error', title, message, duration ?? 6000),
       warning: (title, message, duration) => addToast('warning', title, message, duration),
       info: (title, message, duration) => addToast('info', title, message, duration),
     }),
-    [toasts, removeToast, addToast]
+    [addToast]
   );
 
-  return <ToastContext.Provider value={value}>{children}</ToastContext.Provider>;
+  return (
+    <ToastContext.Provider value={value}>
+      {children}
+      <Toaster toasts={toasts} onDismiss={removeToast} />
+    </ToastContext.Provider>
+  );
 }
 
 export function useToast() {

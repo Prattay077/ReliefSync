@@ -1,6 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { CircleAlert, CircleCheck, Info, TriangleAlert, X } from 'lucide-react';
-import { useToast } from '../../context/ToastContext';
 import { EASE } from '../../utils/motion';
 
 const ICONS = {
@@ -10,9 +9,7 @@ const ICONS = {
   info: Info,
 };
 
-export function Toaster() {
-  const { toasts, removeToast } = useToast();
-
+export function Toaster({ toasts, onDismiss }) {
   return (
     <div className="toaster" aria-live="polite" aria-relevant="additions">
       <AnimatePresence initial={false}>
@@ -35,7 +32,7 @@ export function Toaster() {
                 <div className="toast__title">{toast.title}</div>
                 {toast.message && <div className="toast__message">{toast.message}</div>}
               </div>
-              <button type="button" className="toast__close" onClick={() => removeToast(toast.id)} aria-label="Dismiss notification">
+              <button type="button" className="toast__close" onClick={() => onDismiss(toast.id)} aria-label="Dismiss notification">
                 <X />
               </button>
               {toast.duration > 0 && (

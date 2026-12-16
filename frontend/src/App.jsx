@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import AppRoutes from './routes/AppRoutes';
-import { Toaster } from './components/ui/Toaster';
 import { useAuth } from './context/AuthContext';
 import { useToast } from './context/ToastContext';
 
@@ -21,7 +20,6 @@ function App() {
     <>
       <div className="app-ambient" aria-hidden="true" />
       <AppRoutes />
-      <Toaster />
     </>
   );
 }
