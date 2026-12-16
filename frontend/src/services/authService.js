@@ -29,9 +29,10 @@ export const authService = {
     return response.data;
   },
 
-  /** PUT /auth/password → verify current password and set a new one */
+  /** PUT /auth/password → verify current password and set a new one; a fresh token keeps this session signed in */
   async changePassword({ current_password, new_password }) {
     const response = await apiClient.put('/auth/password', { current_password, new_password });
+    if (response.data.token) localStorage.setItem(STORAGE_KEYS.TOKEN, response.data.token);
     return response.data;
   },
 

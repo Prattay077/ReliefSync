@@ -34,7 +34,10 @@ apiClient.interceptors.response.use(
   (error) => {
     const { response, config } = error;
 
-    if (!response) {
+    // A proxy answers for a backend that is down; the API's own errors always carry a message
+    const gatewayDown = [502, 503, 504].includes(response?.status) && !response.data?.message;
+
+    if (!response || gatewayDown) {
       return Promise.reject({
         message: 'Cannot reach the ReliefSync server. Make sure the backend is running on port 5000.',
         code: 'NETWORK_ERROR',

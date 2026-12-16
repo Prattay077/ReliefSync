@@ -1,6 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { authService } from '../services/authService';
 import { AUTH_EXPIRED_EVENT } from '../services/apiClient';
+import { invalidateLookups } from '../hooks/useLookups';
 import { ROLES, ROLE_ROUTES, STORAGE_KEYS } from '../utils/constants';
 
 const AuthContext = createContext(null);
@@ -28,8 +29,8 @@ export function AuthProvider({ children }) {
         setUser(merged);
       } catch (err) {
         if (cancelled) return;
-        // Only drop the session when the server rejected the token; keep it on network errors
-        if (err?.code !== 'NETWORK_ERROR') {
+        // Only drop the session when the server rejected it; keep it on network and server errors
+        if ([401, 403, 404].includes(err?.status)) {
           authService.logout();
           setUser(null);
         }
@@ -47,6 +48,7 @@ export function AuthProvider({ children }) {
   // Any API call that finds the token rejected ends the session
   useEffect(() => {
     const onExpired = () => {
+      invalidateLookups();
       setUser(null);
       setSessionExpired(true);
     };
@@ -76,7 +78,10 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(() => {
     authService.logout();
-    setUser(null);
+    invalidateLookups();
+    // The router navigates in a transition too. Sharing it lets callers log out and navigate in one step,
+    // before ProtectedRoute redirects with its own state.
+    startTransition(() => setUser(null));
   }, []);
 
   const updateStoredUser = useCallback((changes) => {
