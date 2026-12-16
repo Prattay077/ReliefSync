@@ -1,5 +1,21 @@
 const db = require("../config/db");
 
+const text = (value) => String(value ?? "").trim();
+
+// Shelter managers may open any family except one staying in a shelter they do not manage.
+const canAccessFamily = async (user, familyId) => {
+    if (user.role_id !== 2) return true;
+
+    const [rows] = await db.query(
+        `SELECT admission_id FROM shelter_admissions
+         WHERE family_id = ? AND status = 'ACTIVE'
+           AND shelter_id NOT IN (SELECT shelter_id FROM shelter_managers WHERE user_id = ?)
+         LIMIT 1`,
+        [familyId, user.user_id]
+    );
+    return rows.length === 0;
+};
+
 // Get all families
 const getAllFamilies = async (req, res) => {
     try {
@@ -21,7 +37,7 @@ const getAllFamilies = async (req, res) => {
         const [result] = await db.query(sql);
         res.json(result);
     } catch (err) {
-        console.log(err);
+        console.error(err);
         return res.status(500).json({ message: "Database error" });
     }
 };
@@ -29,7 +45,11 @@ const getAllFamilies = async (req, res) => {
 // Create family
 const createFamily = async (req, res) => {
     try {
-        const { family_code, contact_phone, current_district, current_area, priority } = req.body;
+        const family_code = text(req.body.family_code);
+        const contact_phone = text(req.body.contact_phone);
+        const current_district = text(req.body.current_district);
+        const current_area = text(req.body.current_area);
+        const { priority } = req.body;
 
         const registered_by = req.user.user_id;
 
@@ -38,7 +58,14 @@ const createFamily = async (req, res) => {
             return res.status(400).json({ message: "All fields are required" });
         }
 
-        const cleanFamilyCode = family_code.trim();
+        if (
+            family_code.length > 20 ||
+            contact_phone.length > 20 ||
+            current_district.length > 80 ||
+            current_area.length > 150
+        ) {
+            return res.status(400).json({ message: "One or more fields are too long" });
+        }
 
         // Priority validation
         const allowedPriority = ["LOW", "MEDIUM", "HIGH", "CRITICAL"];
@@ -48,7 +75,7 @@ const createFamily = async (req, res) => {
 
         // Check duplicate family code
         const checkSql = `SELECT family_id FROM families WHERE family_code = ?`;
-        const [existing] = await db.query(checkSql, [cleanFamilyCode]);
+        const [existing] = await db.query(checkSql, [family_code]);
 
         if (existing.length > 0) {
             return res.status(400).json({ message: "Family already registered" });
@@ -69,7 +96,7 @@ const createFamily = async (req, res) => {
         `;
 
         const [result] = await db.query(insertSql, [
-            cleanFamilyCode,
+            family_code,
             contact_phone,
             current_district,
             current_area,
@@ -87,7 +114,7 @@ const createFamily = async (req, res) => {
             return res.status(400).json({ message: "Family already registered" });
         }
         console.error(err);
-        return res.status(500).json({ message: "Database error", error: err.message });
+        return res.status(500).json({ message: "Database error" });
     }
 };
 
@@ -95,6 +122,12 @@ const createFamily = async (req, res) => {
 const getFamilyMembers = async (req, res) => {
     try {
         const { id } = req.params;
+
+        if (!(await canAccessFamily(req.user, id))) {
+            return res
+                .status(403)
+                .json({ message: "This family is admitted to a shelter you do not manage" });
+        }
 
         const [result] = await db.query(
             `
@@ -125,6 +158,12 @@ const getFamilyMembers = async (req, res) => {
 const getFamilyMemberCapacity = async (req, res) => {
     try {
         const { id } = req.params;
+
+        if (!(await canAccessFamily(req.user, id))) {
+            return res
+                .status(403)
+                .json({ message: "This family is admitted to a shelter you do not manage" });
+        }
 
         const [family] = await db.query(`SELECT family_id, family_code FROM families WHERE family_id = ?`, [
             id
@@ -166,7 +205,7 @@ const getFamilyMemberCapacity = async (req, res) => {
         });
     } catch (err) {
         console.error(err);
-        return res.status(500).json({ message: "Database error", error: err.message });
+        return res.status(500).json({ message: "Database error" });
     }
 };
 
@@ -177,12 +216,23 @@ const addFamilyMember = async (req, res) => {
     try {
         const { id } = req.params;
 
+        if (!(await canAccessFamily(req.user, id))) {
+            return res
+                .status(403)
+                .json({ message: "This family is admitted to a shelter you do not manage" });
+        }
+
         const { full_name, age_years, sex, is_head, relationship_to_head } = req.body;
 
-        const name = (full_name || "").trim();
+        const name = text(full_name);
+        const relationship = text(relationship_to_head);
 
         if (!name) {
             return res.status(400).json({ message: "Member name is required" });
+        }
+
+        if (name.length > 100 || relationship.length > 50) {
+            return res.status(400).json({ message: "Name or relationship is too long" });
         }
 
         const allowedSex = ["MALE", "FEMALE", "OTHER", "PREFER_NOT_TO_SAY"];
@@ -269,14 +319,7 @@ const addFamilyMember = async (req, res) => {
                 (family_id, full_name, age_years, sex, is_head, relationship_to_head)
                 VALUES (?, ?, ?, ?, ?, ?)
             `,
-            [
-                id,
-                name,
-                age,
-                sex || null,
-                head ? 1 : 0,
-                head ? "HEAD" : (relationship_to_head || "").trim() || null
-            ]
+            [id, name, age, sex || null, head ? 1 : 0, head ? "HEAD" : relationship || null]
         );
 
         await connection.commit();
@@ -295,8 +338,12 @@ const addFamilyMember = async (req, res) => {
             await connection.rollback().catch(() => {});
         }
 
+        if (err.code === "ER_LOCK_DEADLOCK") {
+            return res.status(409).json({ message: "Another change was in progress. Please try again" });
+        }
+
         console.error(err);
-        return res.status(500).json({ message: "Database error", error: err.message });
+        return res.status(500).json({ message: "Database error" });
     } finally {
         if (connection) connection.release();
     }
@@ -390,8 +437,11 @@ const removeFamilyMember = async (req, res) => {
         });
     } catch (err) {
         if (connection) await connection.rollback().catch(() => {});
+        if (err.code === "ER_LOCK_DEADLOCK") {
+            return res.status(409).json({ message: "Another change was in progress. Please try again" });
+        }
         console.error(err);
-        return res.status(500).json({ message: "Database error", error: err.message });
+        return res.status(500).json({ message: "Database error" });
     } finally {
         if (connection) connection.release();
     }
@@ -412,6 +462,16 @@ const removeFamily = async (req, res) => {
     try {
         connection = await db.getConnection();
         await connection.beginTransaction();
+
+        // Lock in the same order as a discharge (admission, shelter, family) so the two cannot deadlock.
+        await connection.query(
+            `SELECT sa.admission_id
+             FROM shelter_admissions sa
+             JOIN shelters s ON s.shelter_id = sa.shelter_id
+             WHERE sa.family_id = ?
+             FOR UPDATE`,
+            [family_id]
+        );
 
         const [families] = await connection.query(
             `SELECT family_id, family_code FROM families WHERE family_id = ? FOR UPDATE`,
@@ -463,8 +523,11 @@ const removeFamily = async (req, res) => {
         res.json({ message: "Family removed successfully", released_places: released });
     } catch (err) {
         if (connection) await connection.rollback().catch(() => {});
+        if (err.code === "ER_LOCK_DEADLOCK") {
+            return res.status(409).json({ message: "Another change was in progress. Please try again" });
+        }
         console.error(err);
-        return res.status(500).json({ message: "Database error", error: err.message });
+        return res.status(500).json({ message: "Database error" });
     } finally {
         if (connection) connection.release();
     }

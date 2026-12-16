@@ -100,7 +100,7 @@ const createShelter = async (req, res) => {
             /* no-op */
         }
         console.error(err);
-        return res.status(500).json({ message: "Could not create shelter", error: err.message });
+        return res.status(500).json({ message: "Could not create shelter" });
     } finally {
         connection.release();
     }
@@ -120,7 +120,7 @@ const getAllShelters = async (req, res) => {
         `);
         res.json(result);
     } catch (err) {
-        console.log(err);
+        console.error(err);
         return res.status(500).json({ message: "Database error" });
     }
 };
@@ -144,7 +144,7 @@ const getMyShelters = async (req, res) => {
         res.json(result);
     } catch (err) {
         console.error(err);
-        return res.status(500).json({ message: "Database error", error: err.message });
+        return res.status(500).json({ message: "Database error" });
     }
 };
 
@@ -157,6 +157,8 @@ const getAvailableShelters = async (req, res) => {
             current_occupancy,
             GREATEST(total_capacity - current_occupancy,0) AS available_space,
             CASE
+                WHEN operational_status IN ('TEMPORARILY_CLOSED','DAMAGED','EVACUATING')
+                THEN operational_status
                 WHEN current_occupancy >= total_capacity
                 THEN 'FULL'
                 ELSE 'AVAILABLE'
@@ -166,13 +168,15 @@ const getAvailableShelters = async (req, res) => {
         const [result] = await db.query(sql);
         res.json(result);
     } catch (err) {
-        return res.status(500).json({ message: "Database error", error: err.message });
+        console.error(err);
+        return res.status(500).json({ message: "Database error" });
     }
 };
 
 const recommendShelter = async (req, res) => {
     try {
-        const { district, upazila } = req.query;
+        const district = String(req.query.district || "");
+        const upazila = String(req.query.upazila || "");
         const sql = `
             SELECT
                 shelter_id,
@@ -185,6 +189,7 @@ const recommendShelter = async (req, res) => {
             FROM shelters
             WHERE district = ?
             AND upazila = ?
+            AND operational_status = 'OPEN'
             AND current_occupancy < total_capacity
             ORDER BY available_space DESC
         `;
@@ -194,7 +199,8 @@ const recommendShelter = async (req, res) => {
         }
         res.json(result);
     } catch (err) {
-        return res.status(500).json({ message: "Database error", error: err.message });
+        console.error(err);
+        return res.status(500).json({ message: "Database error" });
     }
 };
 
@@ -209,6 +215,8 @@ const getShelterCapacity = async (req, res) => {
                 s.current_occupancy,
                 GREATEST(s.total_capacity - s.current_occupancy, 0) AS available_space,
                 CASE
+                    WHEN s.operational_status IN ('TEMPORARILY_CLOSED','DAMAGED','EVACUATING')
+                        THEN s.operational_status
                     WHEN s.current_occupancy >= s.total_capacity THEN 'FULL'
                     WHEN s.current_occupancy >= s.total_capacity * 0.8 THEN 'NEARLY_FULL'
                     ELSE 'AVAILABLE'
@@ -222,7 +230,8 @@ const getShelterCapacity = async (req, res) => {
         }
         res.json(result[0]);
     } catch (err) {
-        return res.status(500).json({ message: "Database error", error: err.message });
+        console.error(err);
+        return res.status(500).json({ message: "Database error" });
     }
 };
 
@@ -295,7 +304,7 @@ const getShelterFamilies = async (req, res) => {
         });
     } catch (err) {
         console.error(err);
-        return res.status(500).json({ message: "Database error", error: err.message });
+        return res.status(500).json({ message: "Database error" });
     }
 };
 

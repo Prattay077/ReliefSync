@@ -65,6 +65,18 @@ const createAdmission = async (req, res) => {
             throw new AdmissionError(400, "This family is already admitted to a shelter");
         }
 
+        // Everyone recorded in the family takes a place, so the count cannot be lower
+        const [[recorded]] = await connection.query(
+            `SELECT COUNT(*) AS people FROM family_members WHERE family_id = ?`,
+            [family_id]
+        );
+        if (admitted_member_count < Number(recorded.people)) {
+            throw new AdmissionError(
+                400,
+                "This family has " + recorded.people + " recorded members, so the count cannot be lower"
+            );
+        }
+
         // Shelter must be open and have space
         if (shelter.operational_status !== "OPEN") {
             throw new AdmissionError(
@@ -111,8 +123,12 @@ const createAdmission = async (req, res) => {
             return res.status(err.status).json({ message: err.message });
         }
 
+        if (err.code === "ER_LOCK_DEADLOCK") {
+            return res.status(409).json({ message: "Another change was in progress. Please try again" });
+        }
+
         console.error(err);
-        return res.status(500).json({ message: "Database error", error: err.message });
+        return res.status(500).json({ message: "Database error" });
     } finally {
         if (connection) connection.release();
     }
@@ -253,8 +269,12 @@ const dischargeAdmission = async (req, res) => {
             return res.status(err.status).json({ message: err.message });
         }
 
+        if (err.code === "ER_LOCK_DEADLOCK") {
+            return res.status(409).json({ message: "Another change was in progress. Please try again" });
+        }
+
         console.error(err);
-        return res.status(500).json({ message: "Database error", error: err.message });
+        return res.status(500).json({ message: "Database error" });
     } finally {
         if (connection) connection.release();
     }
