@@ -17,6 +17,7 @@ import { useFetch } from '../../hooks/useFetch';
 import { useRole } from '../../hooks/useRole';
 import { familiesService } from '../../services/api';
 import { FAMILY_STATUSES, PRIORITIES, PRIORITY_META, humanize } from '../../utils/constants';
+import { notifyDataChanged } from '../../utils/events';
 import { formatDate, formatDateTime, formatRelativeTime } from '../../utils/helpers';
 
 const PRIORITY_RANK = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1 };
@@ -56,6 +57,7 @@ export function FamiliesPage() {
       toast.success('Family removed', `${selected.family_code} and its records were deleted.`);
       setRemoveOpen(false);
       setSelected(null);
+      notifyDataChanged();
       await refetch();
     } catch (err) {
       toast.error('Could not remove family', err.message);
@@ -104,6 +106,7 @@ export function FamiliesPage() {
       sortable: false,
       csv: false,
       align: 'right',
+      sticky: true,
       render: (f) =>
         can('admitFamily') && f.status !== 'SHELTERED' && f.status !== 'CLOSED' ? (
           <div className="row-actions">

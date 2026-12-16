@@ -20,6 +20,7 @@ import { useToast } from '../../context/ToastContext';
 import { sheltersService } from '../../services/api';
 import { formatDate, formatNumber, percent, sumBy } from '../../utils/helpers';
 import { humanize } from '../../utils/constants';
+import { notifyDataChanged } from '../../utils/events';
 import { EASE } from '../../utils/motion';
 
 const humanizeSafe = (value) => (value ? humanize(value) : '—');
@@ -242,6 +243,7 @@ export function SheltersPage() {
         onClose={() => setCreateOpen(false)}
         onCreated={() => {
           setCreateOpen(false);
+          notifyDataChanged();
           refetch();
         }}
       />

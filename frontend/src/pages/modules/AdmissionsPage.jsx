@@ -14,6 +14,7 @@ import { useFetch } from '../../hooks/useFetch';
 import { useRole } from '../../hooks/useRole';
 import { admissionsService } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
+import { notifyDataChanged } from '../../utils/events';
 import { formatDateTime, formatNumber, formatRelativeTime, sumBy, isWithinDays } from '../../utils/helpers';
 
 export function AdmissionsPage() {
@@ -49,6 +50,7 @@ export function AdmissionsPage() {
       toast.success('Family discharged', 'Shelter occupancy and family status were updated.');
       setConfirmOpen(false);
       setSelected(null);
+      notifyDataChanged();
       await refetch();
     } catch (err) {
       toast.error('Could not discharge family', err?.message || 'Please try again.');
@@ -86,7 +88,7 @@ export function AdmissionsPage() {
         eyebrow="Operations"
         eyebrowIcon={DoorOpen}
         title="Admissions"
-        description="Shelter check-ins for registered families. Each admission updates shelter occupancy through a database trigger."
+        description="Shelter check-ins for registered families. Each admission updates shelter occupancy and writes an audit entry."
         actions={
           can('admitFamily') && (
             <Button variant="primary" leftIcon={<DoorOpen />} onClick={() => setAdmitOpen(true)}>

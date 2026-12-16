@@ -5,7 +5,8 @@ import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
 import { ChoiceGroup, Input, Select, Textarea } from '../../components/ui/Field';
 import { useToast } from '../../context/ToastContext';
-import { useLookups, invalidateLookups } from '../../hooks/useLookups';
+import { useLookups } from '../../hooks/useLookups';
+import { useRole } from '../../hooks/useRole';
 import { useOnOpen } from '../../hooks/useUi';
 import { admissionsService, donationService, familiesService, inventoryService } from '../../services/api';
 import { BD_DISTRICTS, PRIORITIES, PRIORITY_META, ROLES } from '../../utils/constants';
@@ -112,7 +113,10 @@ export function FamilyModal({ open, onClose, onCreated }) {
 
 export function AdmitModal({ open, onClose, onCreated, family, families: familiesProp }) {
   const toast = useToast();
-  const { shelters = [] } = useLookups(['shelters']);
+  // The API refuses admissions to shelters a manager does not run
+  const { isShelterManager } = useRole();
+  const shelterKey = isShelterManager ? 'myShelters' : 'shelters';
+  const { [shelterKey]: shelters = [] } = useLookups([shelterKey]);
   const [fetchedFamilies, setFetchedFamilies] = useState([]);
   const [values, setValues] = useState({ family_id: '', shelter_id: '', admitted_member_count: 1 });
   const [errors, setErrors] = useState({});
@@ -163,7 +167,6 @@ export function AdmitModal({ open, onClose, onCreated, family, families: familie
         admitted_member_count: count,
       });
       toast.success('Family admitted', `${count} member${count > 1 ? 's' : ''} admitted to ${selectedShelter?.shelter_name || 'the shelter'}.`);
-      invalidateLookups('shelters');
       notifyDataChanged();
       onCreated?.();
       onClose();
@@ -205,7 +208,10 @@ export function AdmitModal({ open, onClose, onCreated, family, families: familie
           required
           placeholder="Select a family"
           value={values.family_id}
-          onChange={(e) => setValues((v) => ({ ...v, family_id: e.target.value }))}
+          onChange={(e) => {
+            const picked = families.find((f) => String(f.family_id) === e.target.value);
+            setValues((v) => ({ ...v, family_id: e.target.value, admitted_member_count: Number(picked?.member_count) || 1 }));
+          }}
           error={errors.family_id}
           options={familyOptions}
           disabled={!!family}
@@ -238,9 +244,11 @@ export function AdmitModal({ open, onClose, onCreated, family, families: familie
    Inventory stock in / out
    ====================================================================== */
 
-export function StockModal({ open, onClose, onDone, mode = 'add', row, shelterOptions }) {
+export function StockModal({ open, onClose, onDone, mode = 'add', row }) {
   const toast = useToast();
-  const { items = [], shelters = [] } = useLookups(['items', 'shelters']);
+  const { isShelterManager } = useRole();
+  const shelterKey = isShelterManager ? 'myShelters' : 'shelters';
+  const { items = [], [shelterKey]: shelters = [] } = useLookups(['items', shelterKey]);
   const [values, setValues] = useState({ shelter_id: '', item_id: '', quantity: '', item_name: '', reorder_level: '' });
   const [newItemMode, setNewItemMode] = useState(false);
   const [errors, setErrors] = useState({});
@@ -259,7 +267,6 @@ export function StockModal({ open, onClose, onDone, mode = 'add', row, shelterOp
     setErrors({});
   });
 
-  const shelterList = shelterOptions?.length ? shelterOptions : shelters;
   const item = items.find((i) => String(i.item_id) === String(values.item_id));
 
   const submit = async (e) => {
@@ -340,7 +347,7 @@ export function StockModal({ open, onClose, onDone, mode = 'add', row, shelterOp
           onChange={(e) => setValues((v) => ({ ...v, shelter_id: e.target.value }))}
           error={errors.shelter_id}
           disabled={!!row}
-          options={shelterList.map((s) => ({ value: String(s.shelter_id), label: s.shelter_name }))}
+          options={shelters.map((s) => ({ value: String(s.shelter_id), label: s.shelter_name }))}
         />
         {isAdd && !row && (
           <Button

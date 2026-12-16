@@ -141,6 +141,7 @@ export function InventoryPage() {
             sortable: false,
             csv: false,
             align: 'right',
+            sticky: true,
             render: (r) => (
               <div className="row-actions">
                 {canManage && (
@@ -306,6 +307,7 @@ export function InventoryPage() {
                   sortable: false,
                   csv: false,
                   align: 'right',
+                  sticky: true,
                   render: (r) =>
                     r.status === 'OPEN' ? (
                       <Button
@@ -342,7 +344,6 @@ export function InventoryPage() {
         open={addOpen || !!stockAction}
         mode={stockAction?.mode || 'add'}
         row={stockAction?.row}
-        shelterOptions={isShelterManager ? shelters : undefined}
         onClose={() => {
           setAddOpen(false);
           setStockAction(null);
