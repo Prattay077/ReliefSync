@@ -1,4 +1,5 @@
 const db = require("../config/db");
+const { referenceCode } = require("../utils/referenceCode");
 
 // Business rule errors carry their own HTTP status
 class DonationError extends Error {
@@ -39,8 +40,7 @@ const getAllDonations = async (req, res) => {
         const values = [];
 
         // Shelter managers may only see donations for shelters assigned to them.
-        // Admin / Relief Manager keep the existing all-shelter view.
-        // Donor filtering remains on the frontend as before.
+        // Donors only see their own; Admin / Relief Manager see every donation.
         if (role_id === 2) {
             sql += `
                 WHERE d.shelter_id IN (
@@ -50,6 +50,9 @@ const getAllDonations = async (req, res) => {
                 )
             `;
             values.push(user_id);
+        } else if (role_id === 5) {
+            sql += ` WHERE dr.user_id = ? `;
+            values.push(user_id);
         }
 
         sql += ` ORDER BY d.received_at DESC, d.donation_id DESC `;
@@ -58,7 +61,7 @@ const getAllDonations = async (req, res) => {
         res.json(result);
     } catch (err) {
         console.error(err);
-        return res.status(500).json({ message: "Database error", error: err.message });
+        return res.status(500).json({ message: "Database error" });
     }
 };
 
@@ -99,13 +102,19 @@ const createDonation = async (req, res) => {
         return res.status(400).json({ message: "Donor, shelter and items are required" });
     }
 
+    const seen = new Set();
     for (const item of items) {
-        if (!item.item_id || Number(item.quantity) <= 0) {
-            return res.status(400).json({ message: "Invalid item quantity" });
+        const itemId = Number(item?.item_id);
+        // Quantities are stored with two decimals, so anything smaller would be saved as zero
+        if (!itemId || !(Number(item.quantity) >= 0.01) || seen.has(itemId)) {
+            return res
+                .status(400)
+                .json({ message: "Each item needs a valid quantity and may appear only once" });
         }
+        seen.add(itemId);
     }
 
-    const donation_code = "DON-" + Date.now();
+    const donation_code = referenceCode("DON");
     let connection;
 
     try {
@@ -151,6 +160,9 @@ const createDonation = async (req, res) => {
         if (err instanceof DonationError) {
             return res.status(err.status).json({ message: err.message });
         }
+        if (err.code === "ER_NO_REFERENCED_ROW_2") {
+            return res.status(404).json({ message: "Shelter, donor or item not found" });
+        }
         console.error(err);
         return res.status(500).json({ message: "Database error" });
     } finally {
@@ -169,9 +181,11 @@ const receiveDonation = async (req, res) => {
         connection = await db.getConnection();
         await connection.beginTransaction();
 
-        const [donationRows] = await connection.query(`SELECT * FROM donations WHERE donation_id = ?`, [
-            donation_id
-        ]);
+        // The lock makes a second click wait, so the stock is added only once
+        const [donationRows] = await connection.query(
+            `SELECT * FROM donations WHERE donation_id = ? FOR UPDATE`,
+            [donation_id]
+        );
 
         if (donationRows.length === 0) {
             throw new DonationError(404, "Donation not found");
