@@ -70,11 +70,11 @@ export default function VolunteersPage() {
       key: 'volunteer_name', header: 'Volunteer', render: (r) => <div className="cell-primary"><span className="cell-primary__title">{r.volunteer_name}</span><span className="cell-primary__sub mono">{r.volunteer_code}</span></div>,
     },
     { key: 'phone', header: 'Contact', render: (r) => r.phone || r.email || '—' },
-    { key: 'skills', header: 'Skills', render: (r) => r.skills || '—' },
+    { key: 'skills', header: 'Skills', render: (r) => <span className="cell-wrap">{r.skills || '—'}</span> },
     { key: 'availability', header: 'Availability', render: (r) => r.account_status === 'INACTIVE' ? <Badge tone="warning">Pending approval</Badge> : <StatusBadge status={r.availability} size="sm" /> },
     { key: 'assigned_shelter', header: 'Current shelter', render: (r) => r.assigned_shelter || '—' },
     {
-      key: 'action', header: '', render: (r) => {
+      key: 'action', header: '', sortable: false, csv: false, sticky: true, render: (r) => {
         if (r.account_status === 'INACTIVE') {
           return isAdmin
             ? <Button size="sm" variant="primary" leftIcon={<CheckCircle2 />} loading={approvingId === r.volunteer_id} onClick={(e) => { e.stopPropagation(); approve(r); }}>Approve</Button>

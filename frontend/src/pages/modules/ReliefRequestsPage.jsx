@@ -101,6 +101,7 @@ export function ReliefRequestsPage() {
             sortable: false,
             csv: false,
             align: 'right',
+            sticky: true,
             render: (r) =>
               r.status === 'REQUESTED' ? (
                 <div className="row-actions" onClick={(e) => e.stopPropagation()}>

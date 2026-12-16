@@ -70,7 +70,7 @@ export function AuditLogsPage() {
         eyebrow="Oversight"
         eyebrowIcon={ShieldCheck}
         title="Audit logs"
-        description="An immutable trail of who changed what, and when — captured by database triggers and the API."
+        description="Who changed what, and when, for the key actions the system records."
         actions={
           <Segmented
             ariaLabel="View"

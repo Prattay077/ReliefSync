@@ -353,8 +353,9 @@ export function MedicalPage() {
         </div>
       ),
     },
-    { key: 'problem_description', header: 'Problem', sortable: false, render: (r) => <span style={{ display: 'inline-block', maxWidth: 260 }}>{r.problem_description}</span> },
+    { key: 'problem_description', header: 'Problem', sortable: false, render: (r) => <span className="cell-wrap">{r.problem_description}</span> },
     { key: 'priority', header: 'Priority', sortValue: (r) => PRIORITY_RANK[r.priority] || 0, render: (r) => <Badge tone={PRIORITY_TONE[r.priority] || 'neutral'} size="sm">{humanize(r.priority)}</Badge> },
+    { key: 'status', header: 'Status', render: (r) => <Badge tone={STATUS_TONE[r.status] || 'neutral'} size="sm" dot>{humanize(r.status)}</Badge> },
     {
       key: 'assigned_medical_team',
       header: 'Medical team',
@@ -381,6 +382,8 @@ export function MedicalPage() {
           <span className="muted">—</span>
         ),
     },
+    { key: 'assigned_at', header: 'Assigned', render: (r) => (r.assigned_at ? <span title={formatDateTime(r.assigned_at)}>{formatRelativeTime(r.assigned_at)}</span> : <span className="muted">—</span>) },
+    { key: 'requested_at', header: 'Requested', render: (r) => <span title={formatDateTime(r.requested_at)}>{formatRelativeTime(r.requested_at)}</span> },
     ...(canAssign
       ? [
           {
@@ -388,7 +391,7 @@ export function MedicalPage() {
             header: 'Actions',
             sortable: false,
             csv: false,
-            width: 230,
+            sticky: true,
             render: (r) => {
               if (r.status === 'COMPLETED') return <span className="muted">Completed</span>;
 
@@ -426,9 +429,6 @@ export function MedicalPage() {
           },
         ]
       : []),
-    { key: 'assigned_at', header: 'Assigned', render: (r) => (r.assigned_at ? <span title={formatDateTime(r.assigned_at)}>{formatRelativeTime(r.assigned_at)}</span> : <span className="muted">—</span>) },
-    { key: 'requested_at', header: 'Requested', render: (r) => <span title={formatDateTime(r.requested_at)}>{formatRelativeTime(r.requested_at)}</span> },
-    { key: 'status', header: 'Status', render: (r) => <Badge tone={STATUS_TONE[r.status] || 'neutral'} size="sm" dot>{humanize(r.status)}</Badge> },
   ];
 
   return (

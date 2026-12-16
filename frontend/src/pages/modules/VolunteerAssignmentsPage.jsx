@@ -3,7 +3,7 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { CalendarDays, CheckCircle2, ClipboardList, House, MapPin, Users } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { Card, CardBody, CardHeader } from '../../components/ui/Card';
-import { Badge, StatusBadge } from '../../components/ui/Badge';
+import { Badge, PriorityBadge, StatusBadge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Modal } from '../../components/ui/Modal';
 import { EmptyState, ErrorState, Skeleton, StatSkeleton } from '../../components/ui/Feedback';
@@ -120,7 +120,7 @@ function PeopleModal({ open, onClose, loading, shelters, error }) {
                             Admitted {formatDate(family.admitted_at)} · {family.admitted_member_count} admitted
                           </div>
                         </div>
-                        <StatusBadge status={family.priority} size="sm" />
+                        <PriorityBadge priority={family.priority} size="sm" />
                       </div>
 
                       <div className="kv">

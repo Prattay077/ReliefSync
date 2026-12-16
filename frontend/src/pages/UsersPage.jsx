@@ -126,11 +126,14 @@ export default function UsersPage() {
     { key: 'full_name', header: 'User' },
     { key: 'email', header: 'Email' },
     { key: 'role_id', header: 'Role', render: (r) => ROLE_NAMES[r.role_id] || `Role ${r.role_id}` },
-    { key: 'reason', header: 'Reason', render: (r) => r.reason || '—' },
+    { key: 'reason', header: 'Reason', render: (r) => <span className="cell-wrap">{r.reason || '—'}</span> },
     { key: 'requested_at', header: 'Requested', render: (r) => new Date(r.requested_at).toLocaleString() },
     {
       key: 'review',
       header: 'Review',
+      sortable: false,
+      csv: false,
+      sticky: true,
       render: (r) => (
         <div className="row" style={{ gap: 8 }}>
           <Button
@@ -160,12 +163,15 @@ export default function UsersPage() {
     { key: 'full_name', header: 'User' },
     { key: 'email', header: 'Email' },
     { key: 'role_id', header: 'Role', render: (r) => ROLE_NAMES[r.role_id] || `Role ${r.role_id}` },
-    { key: 'shelter_names', header: 'Shelter', render: (r) => (r.role_id === 2 ? r.shelter_names || <Badge tone="warning">Unassigned</Badge> : '—') },
-    { key: 'phone', header: 'Phone', render: (r) => r.phone || '—' },
+    { key: 'shelter_names', header: 'Shelter', render: (r) => (r.role_id === 2 ? r.shelter_names ? <span className="cell-wrap">{r.shelter_names}</span> : <Badge tone="warning">Unassigned</Badge> : '—') },
     { key: 'status', header: 'Status', render: (r) => <Badge tone={r.status === 'ACTIVE' ? 'success' : 'neutral'}>{r.status}</Badge> },
+    { key: 'phone', header: 'Phone', render: (r) => r.phone || '—' },
     {
       key: 'actions',
       header: 'Actions',
+      sortable: false,
+      csv: false,
+      sticky: true,
       render: (r) => (
         <div className="row" style={{ gap: 8 }}>
           {r.role_id === 2 && !r.shelter_ids && (
@@ -195,7 +201,7 @@ export default function UsersPage() {
         description="Create staff accounts, assign shelter managers to shelters, and activate or deactivate accounts."
         actions={<Button variant="primary" leftIcon={<UserPlus />} onClick={() => setOpen(true)}>Add user</Button>}
       />
-      {deletionRequests.length > 0 && (
+      {(deletionRequests.length > 0 || deletionError) && (
         <Card>
           <div style={{ padding: '18px 20px 0' }}>
             <h3 style={{ margin: 0 }}>Account deletion requests</h3>

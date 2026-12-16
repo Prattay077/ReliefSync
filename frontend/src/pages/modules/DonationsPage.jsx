@@ -16,7 +16,7 @@ import { useRole } from '../../hooks/useRole';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { donationService } from '../../services/api';
-import { DONATION_STATUSES, ROLES, humanize } from '../../utils/constants';
+import { DONATION_STATUSES, humanize } from '../../utils/constants';
 import { formatDateTime, formatNumber, formatRelativeTime, sumBy } from '../../utils/helpers';
 import { notifyDataChanged } from '../../utils/events';
 
@@ -33,7 +33,6 @@ export function DonationsPage() {
 
   const { data, error, loading, refetch } = useFetch(() => donationService.list());
 
-  // Donors only see their own pledges
   const donations = useMemo(
     () => (data || []).filter((d) => !isDonor || Number(d.donor_user_id) === Number(user?.user_id)),
     [data, isDonor, user]
@@ -90,8 +89,8 @@ export function DonationsPage() {
         </span>
       ),
     },
-    { key: 'received_at', header: 'Updated', render: (d) => <span title={formatDateTime(d.received_at)}>{formatRelativeTime(d.received_at)}</span> },
     { key: 'status', header: 'Status', render: (d) => <StatusBadge status={d.status} size="sm" /> },
+    { key: 'received_at', header: 'Updated', render: (d) => <span title={formatDateTime(d.received_at)}>{formatRelativeTime(d.received_at)}</span> },
     ...(canReceive
       ? [
           {
@@ -100,6 +99,7 @@ export function DonationsPage() {
             sortable: false,
             csv: false,
             align: 'right',
+            sticky: true,
             render: (d) =>
               d.status === 'PENDING' ? (
                 <div className="row-actions" onClick={(e) => e.stopPropagation()}>
@@ -203,7 +203,7 @@ export function DonationsPage() {
         )}
       </Drawer>
 
-      <DonationModal open={createOpen} onClose={() => setCreateOpen(false)} onCreated={refetch} role={role ?? ROLES.ADMIN} />
+      {can('createDonation') && <DonationModal open={createOpen} onClose={() => setCreateOpen(false)} onCreated={refetch} role={role} />}
 
       <ConfirmDialog
         open={!!receiving}
