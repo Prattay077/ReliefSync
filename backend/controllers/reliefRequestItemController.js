@@ -1,5 +1,15 @@
 const db = require("../config/db");
 
+// Shelter managers may only work with requests of the shelters assigned to them
+const canAccessShelter = async (user, shelter_id) => {
+    if (user.role_id !== 2) return true;
+    const [managed] = await db.query(
+        `SELECT shelter_id FROM shelter_managers WHERE user_id = ? AND shelter_id = ?`,
+        [user.user_id, shelter_id]
+    );
+    return managed.length > 0;
+};
+
 // Add request item
 const addRequestItem = async (req, res) => {
     try {
@@ -9,52 +19,52 @@ const addRequestItem = async (req, res) => {
             return res.status(400).json({ message: "Required fields missing" });
         }
 
-        if (isNaN(requested_qty) || requested_qty <= 0) {
+        // Quantities are stored with two decimals, so anything smaller would be saved as zero
+        if (!(Number(requested_qty) >= 0.01)) {
             return res.status(400).json({ message: "Quantity must be greater than zero" });
         }
 
         // Check request status
-        const [statusRows] = await db.query(`SELECT status FROM relief_requests WHERE request_id = ?`, [
-            request_id
-        ]);
-
-        if (statusRows.length === 0) {
-            return res.status(404).json({ message: "Request not found" });
-        }
-
-        const status = statusRows[0].status;
-        if (status !== "REQUESTED" && status !== "APPROVED") {
-            return res.status(400).json({ message: "Cannot modify items after delivery started" });
-        }
-
-        // Check duplicate item
-        const [existing] = await db.query(
-            `
-                SELECT request_item_id
-                FROM relief_request_items
-                WHERE request_id = ? AND item_id = ?
-            `,
-            [request_id, item_id]
+        const [requests] = await db.query(
+            `SELECT status, shelter_id FROM relief_requests WHERE request_id = ?`,
+            [request_id]
         );
 
-        if (existing.length > 0) {
-            return res.status(400).json({ message: "Item already exists in this request" });
+        if (requests.length === 0) {
+            return res.status(404).json({ message: "Request not found" });
+        }
+        if (!(await canAccessShelter(req.user, requests[0].shelter_id))) {
+            return res.status(403).json({ message: "You cannot change requests for this shelter" });
         }
 
+        // The status is tested by the INSERT, so an approval at the same moment cannot be bypassed
         const [result] = await db.query(
             `
                 INSERT INTO relief_request_items
                 (request_id, item_id, requested_qty, fulfilled_qty)
-                VALUES (?, ?, ?, 0)
+                SELECT request_id, ?, ?, 0
+                FROM relief_requests
+                WHERE request_id = ? AND status = 'REQUESTED'
             `,
-            [request_id, item_id, requested_qty]
+            [item_id, requested_qty, request_id]
         );
+        if (result.affectedRows === 0) {
+            return res
+                .status(400)
+                .json({ message: "Items can only be added before the request is approved" });
+        }
 
         res.status(201).json({
             message: "Request item added successfully",
             request_item_id: result.insertId
         });
     } catch (err) {
+        if (err.code === "ER_DUP_ENTRY") {
+            return res.status(400).json({ message: "Item already exists in this request" });
+        }
+        if (err.code === "ER_NO_REFERENCED_ROW_2") {
+            return res.status(404).json({ message: "Item not found" });
+        }
         console.error(err);
         return res.status(500).json({ message: "Database error" });
     }
@@ -64,6 +74,16 @@ const addRequestItem = async (req, res) => {
 const getRequestItems = async (req, res) => {
     try {
         const { request_id } = req.params;
+
+        const [requests] = await db.query(`SELECT shelter_id FROM relief_requests WHERE request_id = ?`, [
+            request_id
+        ]);
+        if (requests.length === 0) {
+            return res.status(404).json({ message: "Request not found" });
+        }
+        if (!(await canAccessShelter(req.user, requests[0].shelter_id))) {
+            return res.status(403).json({ message: "You cannot view requests for this shelter" });
+        }
 
         const [result] = await db.query(
             `
@@ -90,50 +110,7 @@ const getRequestItems = async (req, res) => {
     }
 };
 
-// Update fulfilled quantity
-const updateFulfilledQty = async (req, res) => {
-    try {
-        const { request_id, item_id, fulfilled_qty } = req.body;
-
-        if (fulfilled_qty === undefined || fulfilled_qty < 0 || isNaN(fulfilled_qty)) {
-            return res.status(400).json({ message: "Invalid fulfilled quantity" });
-        }
-
-        const [result] = await db.query(
-            `
-                SELECT requested_qty, fulfilled_qty
-                FROM relief_request_items
-                WHERE request_id = ? AND item_id = ?
-            `,
-            [request_id, item_id]
-        );
-
-        if (result.length === 0) {
-            return res.status(404).json({ message: "Request item not found" });
-        }
-
-        if (fulfilled_qty > result[0].requested_qty) {
-            return res.status(400).json({ message: "Fulfilled quantity cannot exceed requested quantity" });
-        }
-
-        await db.query(
-            `
-                UPDATE relief_request_items
-                SET fulfilled_qty = ?
-                WHERE request_id = ? AND item_id = ?
-            `,
-            [fulfilled_qty, request_id, item_id]
-        );
-
-        res.json({ message: "Fulfilled quantity updated" });
-    } catch (err) {
-        console.error(err);
-        return res.status(500).json({ message: "Database error" });
-    }
-};
-
 module.exports = {
     addRequestItem,
-    getRequestItems,
-    updateFulfilledQty
+    getRequestItems
 };
