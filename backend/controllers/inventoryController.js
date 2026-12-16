@@ -1,4 +1,5 @@
 const db = require("../config/db");
+const { referenceCode } = require("../utils/referenceCode");
 
 // Check shelter access
 const checkShelterAccess = (req, shelter_id) => {
@@ -109,7 +110,11 @@ const reduceInventory = async (req, res) => {
     try {
         const { shelter_id, item_id, quantity } = req.body;
 
-        if (!quantity || isNaN(quantity) || quantity <= 0) {
+        if (!shelter_id || !item_id) {
+            return res.status(400).json({ message: "Shelter and item are required" });
+        }
+        // Quantities are stored with two decimals, so anything smaller would be saved as zero
+        if (!(Number(quantity) >= 0.01)) {
             return res.status(400).json({ message: "Quantity must be greater than zero" });
         }
 
@@ -170,11 +175,11 @@ const reduceInventory = async (req, res) => {
             connection.release();
         }
     } catch (err) {
-        console.error(err);
         if (err.message === "Insufficient stock or item not found") {
             return res.status(400).json({ message: err.message });
         }
-        res.status(500).json({ message: "Database error", error: err.message });
+        console.error(err);
+        res.status(500).json({ message: "Database error" });
     }
 };
 
@@ -183,7 +188,11 @@ const addInventory = async (req, res) => {
     try {
         const { shelter_id, item_id, quantity } = req.body;
 
-        if (!quantity || isNaN(quantity) || quantity <= 0) {
+        if (!shelter_id || !item_id) {
+            return res.status(400).json({ message: "Shelter and item are required" });
+        }
+        // Quantities are stored with two decimals, so anything smaller would be saved as zero
+        if (!(Number(quantity) >= 0.01)) {
             return res.status(400).json({ message: "Quantity must be greater than zero" });
         }
 
@@ -243,8 +252,11 @@ const addInventory = async (req, res) => {
             connection.release();
         }
     } catch (err) {
+        if (err.code === "ER_NO_REFERENCED_ROW_2") {
+            return res.status(404).json({ message: "Shelter or item not found" });
+        }
         console.error(err);
-        res.status(500).json({ message: "Database error", error: err.message });
+        res.status(500).json({ message: "Database error" });
     }
 };
 
@@ -263,7 +275,7 @@ const addNewInventoryItem = async (req, res) => {
             return res.status(400).json({ message: "Shelter and item name are required" });
         }
 
-        if (!Number.isFinite(qty) || qty <= 0) {
+        if (!(qty >= 0.01)) {
             return res.status(400).json({ message: "Quantity must be greater than zero" });
         }
 
@@ -304,7 +316,7 @@ const addNewInventoryItem = async (req, res) => {
             throw new Error("No item category is available");
         }
 
-        const itemCode = `ITEM-${Date.now()}`.slice(0, 20);
+        const itemCode = referenceCode("ITEM");
 
         const [itemResult] = await connection.query(
             `INSERT INTO items (category_id, item_code, item_name, unit, is_active)
@@ -336,7 +348,7 @@ const addNewInventoryItem = async (req, res) => {
     } catch (err) {
         await connection.rollback();
         console.error(err);
-        return res.status(500).json({ message: "Database error", error: err.message });
+        return res.status(500).json({ message: "Database error" });
     } finally {
         connection.release();
     }
@@ -366,7 +378,7 @@ const getLowStock = async (req, res) => {
         res.json(result);
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: "Database error", error: err.message });
+        res.status(500).json({ message: "Database error" });
     }
 };
 
@@ -464,7 +476,7 @@ const reportLowStock = async (req, res) => {
         });
     } catch (err) {
         console.error(err);
-        return res.status(500).json({ message: "Database error", error: err.message });
+        return res.status(500).json({ message: "Database error" });
     }
 };
 
@@ -506,7 +518,7 @@ const getMyStockReports = async (req, res) => {
         return res.json(reports);
     } catch (err) {
         console.error(err);
-        return res.status(500).json({ message: "Database error", error: err.message });
+        return res.status(500).json({ message: "Database error" });
     }
 };
 
@@ -541,7 +553,7 @@ const acknowledgeStockReport = async (req, res) => {
         return res.json({ message: "Stock report acknowledged" });
     } catch (err) {
         console.error(err);
-        return res.status(500).json({ message: "Database error", error: err.message });
+        return res.status(500).json({ message: "Database error" });
     }
 };
 
