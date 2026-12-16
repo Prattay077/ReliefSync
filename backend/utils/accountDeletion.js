@@ -27,14 +27,27 @@ async function closeAccount(connection, userId) {
     }
 
     if (Number(user.role_id) === 4) {
+        // Only the linked user can complete an assignment, so open ones would stay active forever.
         await connection.query(
-            `UPDATE volunteers SET user_id = NULL, availability = 'INACTIVE' WHERE user_id = ?`,
+            `UPDATE assignments a
+             JOIN volunteers v ON v.volunteer_id = a.volunteer_id
+             SET a.status = 'CANCELLED'
+             WHERE v.user_id = ? AND a.status = 'ACTIVE'`,
             [userId]
+        );
+        await connection.query(
+            `UPDATE volunteers
+             SET user_id = NULL, volunteer_name = ?, phone = NULL, email = NULL, availability = 'INACTIVE'
+             WHERE user_id = ?`,
+            [deletedName, userId]
         );
     }
 
     if (Number(user.role_id) === 5) {
-        await connection.query(`UPDATE donors SET user_id = NULL WHERE user_id = ?`, [userId]);
+        await connection.query(
+            `UPDATE donors SET user_id = NULL, donor_name = ?, phone = NULL, email = NULL WHERE user_id = ?`,
+            [deletedName, userId]
+        );
     }
 
     await connection.query(
