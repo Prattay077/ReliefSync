@@ -1,14 +1,14 @@
 {
-  "name": "03-backend",
+  "name": "reliefsync-backend",
   "version": "1.0.0",
-  "description": "ReliefSync REST API — Express, JWT, MySQL",
+  "description": "ReliefSync REST API built with Express, JWT and MySQL",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "set-password": "node scripts/set-password.js"
   },
   "keywords": [],
-  "author": "",
+  "author": "Md. Nafis Imtiaj Prattay",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
